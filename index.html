@@ -6,23 +6,24 @@
   <title>PMC Study Analyzer</title>
   <style>
     :root {
-      --bg: #0b1020;
-      --card: #131b31;
-      --card-2: #19233f;
+      --bg: #070c18;
+      --card: #0f172a;
+      --card-2: #16213b;
       --text: #e8eefc;
-      --muted: #9fb0d4;
-      --line: rgba(255, 255, 255, 0.12);
+      --muted: #94a3b8;
+      --line: rgba(255, 255, 255, 0.11);
+      --phy: #3b82f6;
+      --math: #10b981;
+      --chem: #f59e0b;
       --accent: #6366f1;
-      --ok: #10b981;
-      --err: #ef4444;
     }
     body.light {
-      --bg: #f3f6fc;
+      --bg: #f1f5f9;
       --card: #ffffff;
-      --card-2: #eef2fb;
+      --card-2: #f8fafc;
       --text: #0f172a;
       --muted: #475569;
-      --line: rgba(15, 23, 42, 0.14);
+      --line: rgba(15, 23, 42, 0.12);
     }
     * { box-sizing: border-box; }
     body {
@@ -30,516 +31,680 @@
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 16px;
+      padding: 14px 14px 86px;
     }
-    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 14px; }
     .card {
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 16px;
       display: grid;
       gap: 12px;
     }
-    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    h1, h2 { margin: 0; font-size: 1.15rem; }
-    .badge {
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    h1 { margin: 0; font-size: 1.45rem; }
+    h2 { margin: 0; font-size: 1.05rem; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+    .pill {
       background: var(--card-2);
       border: 1px solid var(--line);
       border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 0.85rem;
+      padding: 5px 11px;
+      font-size: 0.82rem;
       color: var(--muted);
     }
     input, select, button {
       border-radius: 10px;
       border: 1px solid var(--line);
-      padding: 11px 13px;
-      font-size: 0.95rem;
       background: var(--card-2);
       color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.92rem;
     }
-    input, select { flex: 1; min-width: 140px; }
+    input, select { flex: 1; min-width: 120px; }
     button { cursor: pointer; font-weight: 600; }
     .btn-primary { background: var(--accent); border-color: transparent; color: #fff; }
-    .btn-ok { background: var(--ok); border-color: transparent; color: #052e16; }
-    .status {
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid transparent;
-      font-size: 0.9rem;
-    }
-    .status.ok { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.45); }
-    .status.err { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.45); }
+    .btn-ok { background: var(--math); border-color: transparent; color: #052e16; }
+    .btn-danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .sub-pill.active { outline: 2px solid var(--accent); background: rgba(99, 102, 241, 0.22); }
+    .day-btn { padding: 8px 4px; display: grid; justify-items: center; gap: 2px; font-size: 0.82rem; }
+    .day-btn.done { background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.65); color: #fde68a; }
+    .big-stat { font-size: 1.8rem; font-weight: 800; line-height: 1.1; }
+    .timer { font-size: 2.2rem; font-weight: 800; text-align: center; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+    .dot-p { background: var(--phy); }
+    .dot-m { background: var(--math); }
+    .dot-c { background: var(--chem); }
+    .bar-wrap { height: 8px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--phy); transition: width 0.25s ease; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; }
+    .status { padding: 10px 12px; border-radius: 10px; font-size: 0.88rem; }
+    .status.ok { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.45); }
+    .status.err { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.45); }
     .hidden { display: none !important; }
-    .muted { color: var(--muted); font-size: 0.9rem; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .stat {
-      background: var(--card-2);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 12px;
+
+    .nav-bar {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      padding: 8px 12px;
+      z-index: 40;
+    }
+    .nav-inner {
+      max-width: 760px;
+      margin: 0 auto;
       display: grid;
-      gap: 4px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
     }
-    .stat small { color: var(--muted); }
-    .stat strong { font-size: 1.2rem; }
-    .bar-wrap {
-      width: 100%;
-      height: 10px;
-      border-radius: 999px;
-      background: var(--card-2);
-      overflow: hidden;
-      border: 1px solid var(--line);
+    .nav-btn { padding: 10px; text-align: center; }
+    .nav-btn.active { background: var(--accent); border-color: transparent; color: #fff; }
+
+    @media print {
+      .nav-bar, .no-print { display: none !important; }
+      body { background: #fff; color: #000; padding: 0; }
+      .card { border: 1px solid #cbd5e1; break-inside: avoid; }
     }
-    .bar { height: 100%; background: var(--ok); transition: width 0.25s ease; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
-    th { color: var(--muted); font-size: 0.78rem; letter-spacing: 0.04em; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
   <div class="wrap">
+    <!-- Top Header -->
     <div class="card">
-      <div class="between">
-        <h1>PMC Study Analyzer</h1>
-        <span class="badge">Groups Sync</span>
-      </div>
-      <div id="statusBox" class="status hidden"></div>
-      <div class="row">
-        <select id="monthSelect"></select>
-        <label class="muted" for="goalInput">GOAL (HRS):</label>
-        <input id="goalInput" type="number" min="1" step="0.5" value="6" style="max-width: 90px;" />
-      </div>
-      <div class="row">
-        <button id="syncBtn" class="btn-ok" type="button">☁️ Sync Now</button>
-        <button id="themeBtn" type="button">☀️ Light</button>
-      </div>
-    </div>
-
-    <div id="authCard" class="card">
-      <input id="nameInput" type="text" placeholder="Full name" value="Pujith Nilanga" />
-      <input id="emailInput" type="email" placeholder="Email" value="pujithnilanga8@gmail.com" />
-      <input id="passwordInput" type="password" placeholder="Password (min 6 chars)" />
-      <div class="row">
-        <button id="signInBtn" class="btn-primary" type="button">Sign In</button>
-        <button id="signUpBtn" type="button">Sign Up</button>
-      </div>
-    </div>
-
-    <div id="groupCard" class="card hidden">
       <div class="between">
         <div>
-          <div id="userLabel"></div>
-          <div id="activeGroupLabel" class="muted">No group yet</div>
+          <h1 id="pageTitle">Personal Analyzer</h1>
+          <div id="todayLabel" class="muted"></div>
         </div>
-        <button id="signOutBtn" type="button">Sign Out</button>
+        <div class="row no-print">
+          <select id="monthSelect"></select>
+          <button id="syncBtn" class="btn-ok" type="button">☁️ Sync</button>
+        </div>
       </div>
-      <div class="row">
-        <input id="groupNameInput" type="text" placeholder="New group name" />
-        <button id="createGroupBtn" class="btn-primary" type="button">Create</button>
-      </div>
-      <div class="row">
-        <input id="joinCodeInput" type="text" placeholder="Join code" />
-        <button id="joinGroupBtn" type="button">Join</button>
-      </div>
-      <select id="groupSelect"></select>
-      <div class="row">
-        <select id="subjectSelect" style="max-width: 170px;">
-          <option value="physics">Physics</option>
-          <option value="chemistry">Chemistry</option>
-          <option value="maths">Maths</option>
-        </select>
-        <input id="hoursInput" type="number" min="0" step="0.5" placeholder="Add study hours today" />
-        <button id="saveHoursBtn" class="btn-ok" type="button">Save Hours</button>
-      </div>
+      <div id="statusBox" class="status hidden no-print"></div>
     </div>
 
-    <div id="personalAnalyzerCard" class="card">
-      <div class="between">
-        <h2>Personal Analyzer</h2>
-        <span class="badge">Local + Cloud</span>
+    <!-- VIEW 1: PERSONAL ANALYZER -->
+    <div id="view-analyzer" class="wrap" style="gap:14px;">
+      <div class="card">
+        <div class="between">
+          <h2>🙏 Daily 5-Minute Meditate Mark</h2>
+          <span id="medBadge" class="pill">0/31 days (0m)</span>
+        </div>
+        <div id="medGrid" class="cal-grid"></div>
       </div>
+
       <div class="grid-2">
-        <div class="stat"><small>Month Hours</small><strong id="paMonthHours">0h</strong></div>
-        <div class="stat"><small>Goal Progress</small><strong id="paGoalPct">0%</strong></div>
-        <div class="stat"><small>Remaining</small><strong id="paRemaining">0h</strong></div>
-        <div class="stat"><small>Meditation</small><strong id="paMeditateStat">0 days (0m)</strong></div>
+        <div class="card">
+          <div class="muted">DAILY TOTAL WORK TIME</div>
+          <div id="dailyTotalText" class="big-stat">0m</div>
+          <div class="bar-wrap"><div id="dailyGoalBar" class="bar-fill" style="width:0%"></div></div>
+          <div id="dailyGoalSub" class="muted">0% of goal</div>
+        </div>
+        <div class="card">
+          <div class="muted">MONTHLY TOTAL TIME</div>
+          <div id="monthTotalText" class="big-stat">0h 0m</div>
+          <div id="monthAvgText" class="muted">Avg: 0m / active day</div>
+          <div id="topFocusText" class="muted">Top focus: -</div>
+        </div>
       </div>
-      <div class="bar-wrap"><div id="paGoalBar" class="bar" style="width: 0%;"></div></div>
-      <div class="grid-2">
-        <div class="stat"><small>Physics</small><strong id="paPhysics">0h</strong></div>
-        <div class="stat"><small>Chemistry</small><strong id="paChemistry">0h</strong></div>
-        <div class="stat"><small>Maths</small><strong id="paMaths">0h</strong></div>
-        <div class="stat"><small>Today Logged</small><strong id="paTodayHours">0h</strong></div>
+
+      <div class="card">
+        <div class="muted">TODAY BY SUBJECT</div>
+        <div class="between"><span><span class="dot dot-p"></span>Physics</span><strong id="todayPhy">0m</strong></div>
+        <div class="between"><span><span class="dot dot-m"></span>Maths</span><strong id="todayMath">0m</strong></div>
+        <div class="between"><span><span class="dot dot-c"></span>Chemistry</span><strong id="todayChem">0m</strong></div>
+      </div>
+
+      <div class="card no-print">
+        <div class="between">
+          <h2>LIVE STUDY STOPWATCH</h2>
+          <span id="swActiveBadge" class="pill">Physics</span>
+        </div>
+        <div id="swDisplay" class="timer">00:00:00</div>
+        <div class="row">
+          <button class="sub-pill active" data-sw-sub="physics" type="button">Physics</button>
+          <button class="sub-pill" data-sw-sub="maths" type="button">Maths</button>
+          <button class="sub-pill" data-sw-sub="chemistry" type="button">Chemistry</button>
+        </div>
+        <input id="swTopicInput" type="text" placeholder="Topic note (optional)" />
+        <div class="row">
+          <button id="swStartBtn" class="btn-primary" type="button">Start</button>
+          <button id="swPauseBtn" type="button">Pause</button>
+          <button id="swSaveBtn" class="btn-ok" type="button">Save Log</button>
+        </div>
+      </div>
+
+      <div class="card no-print">
+        <h2>QUICK MANUAL LOG</h2>
+        <div class="row">
+          <button class="sub-pill active" data-man-sub="physics" type="button">Physics</button>
+          <button class="sub-pill" data-man-sub="maths" type="button">Maths</button>
+          <button class="sub-pill" data-man-sub="chemistry" type="button">Chemistry</button>
+        </div>
+        <div class="row">
+          <input id="manMinsInput" type="number" min="1" value="60" placeholder="Minutes" />
+          <input id="manDateInput" type="date" />
+        </div>
+        <input id="manTopicInput" type="text" placeholder="Topic / Notes (optional)" />
+        <button id="manSaveBtn" class="btn-ok" type="button">+ Log Study Session</button>
+      </div>
+
+      <div class="card">
+        <h2>Monthly Daily Study Graph (Hours)</h2>
+        <canvas id="dailyBarChart" height="220"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>Subject Balance (Month)</h2>
+        <canvas id="balanceDoughnutChart" height="200"></canvas>
+        <div class="between"><span><span class="dot dot-p"></span>Physics</span><strong id="balPhy">0h 0m (0%)</strong></div>
+        <div class="between"><span><span class="dot dot-m"></span>Maths</span><strong id="balMath">0h 0m (0%)</strong></div>
+        <div class="between"><span><span class="dot dot-c"></span>Chemistry</span><strong id="balChem">0h 0m (0%)</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="between">
+          <h2>Study Logs (Selected Month)</h2>
+          <button id="pdfBtn" class="no-print" type="button">Download PDF</button>
+        </div>
+        <table>
+          <thead><tr><th>DATE</th><th>SUBJECT</th><th>TOPIC</th><th>DUR</th></tr></thead>
+          <tbody id="logsBody"></tbody>
+        </table>
       </div>
     </div>
 
-    <div class="card">
-      <table>
-        <thead>
-          <tr>
-            <th>MEMBER</th>
-            <th>TODAY</th>
-            <th>MONTH</th>
-            <th>P/M/C</th>
-          </tr>
-        </thead>
-        <tbody id="leaderboardBody">
-          <tr>
-            <td colspan="4" class="muted">Sign in and create or join a group to see member progress.</td>
-          </tr>
-        </tbody>
-      </table>
+    <!-- VIEW 2: GROUPS -->
+    <div id="view-groups" class="wrap hidden" style="gap:14px;">
+      <div id="groupAuthNotice" class="card">
+        <div class="muted">Sign in from the <strong>Profile</strong> tab to create groups, join with a code, and sync leaderboards.</div>
+        <button class="btn-primary" type="button" onclick="switchTab('profile')">Go to Profile</button>
+      </div>
+
+      <div id="groupWorkspace" class="wrap hidden" style="gap:14px;">
+        <div class="card">
+          <div class="between">
+            <div>
+              <h2 id="activeGroupTitle">No group selected</h2>
+              <div id="activeGroupCode" class="muted">Create or join a group below</div>
+            </div>
+            <select id="groupSelect" style="max-width:240px;"></select>
+          </div>
+          <div class="row">
+            <input id="groupNameInput" type="text" placeholder="New group name" />
+            <button id="createGroupBtn" class="btn-primary" type="button">Create</button>
+          </div>
+          <div class="row">
+            <input id="joinCodeInput" type="text" placeholder="Join code" />
+            <button id="joinGroupBtn" type="button">Join</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="between">
+            <h2>Group Leaderboard</h2>
+            <button id="refreshLbBtn" type="button">Refresh</button>
+          </div>
+          <table>
+            <thead><tr><th>MEMBER</th><th>MONTH</th><th>P/M/C</th></tr></thead>
+            <tbody id="lbBody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
-    <div class="card">
-      <div class="between">
-        <h2>Daily 5-Minute Meditate Mark</h2>
-        <span id="meditateBadge" class="badge">0 days (0m)</span>
+    <!-- VIEW 3: PROFILE SETTINGS -->
+    <div id="view-profile" class="wrap hidden" style="gap:14px;">
+      <div class="card">
+        <h2>Account</h2>
+        <div id="signedOutBox" class="grid-2">
+          <input id="emailInput" type="email" value="pujithnilanga8@gmail.com" placeholder="Email" />
+          <input id="passwordInput" type="password" placeholder="Password (min 6 chars)" />
+          <button id="signInBtn" class="btn-primary" type="button">Sign In</button>
+          <button id="signUpBtn" type="button">Sign Up</button>
+        </div>
+        <div id="signedInBox" class="hidden" style="display:grid;gap:10px;">
+          <div class="between">
+            <div>
+              <strong id="profileEmailText"></strong>
+              <div id="profileStatusText" class="muted">Authenticated</div>
+            </div>
+            <button id="signOutBtn" type="button">Sign Out</button>
+          </div>
+        </div>
       </div>
-      <button id="meditateBtn" type="button">🙏 Mark Today (5m)</button>
+
+      <div class="card">
+        <h2>Profile Settings</h2>
+        <div class="row">
+          <label class="muted" for="displayNameInput">Display Name</label>
+          <input id="displayNameInput" type="text" placeholder="Pujith Nilanga" />
+        </div>
+        <div class="row">
+          <label class="muted" for="goalInput">Daily Goal (Hrs)</label>
+          <input id="goalInput" type="number" min="1" max="24" step="0.5" value="8" />
+        </div>
+        <div class="row">
+          <label class="muted" for="defaultSubSelect">Default Subject</label>
+          <select id="defaultSubSelect">
+            <option value="physics">Physics</option>
+            <option value="maths">Maths</option>
+            <option value="chemistry">Chemistry</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="saveProfileBtn" class="btn-ok" type="button">Save Profile</button>
+          <button id="themeBtn" type="button">☀️ Light Theme</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Data & Storage</h2>
+        <div class="muted">Local logs are stored in this browser (`pmc_study_v2`). Cloud sync updates `user_progress`.</div>
+        <button id="resetAllBtn" class="btn-danger" type="button">Reset All Local Data</button>
+      </div>
     </div>
   </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="nav-bar no-print">
+    <div class="nav-inner">
+      <button class="nav-btn active" data-tab="analyzer" type="button">Analyzer</button>
+      <button class="nav-btn" data-tab="groups" type="button">Groups</button>
+      <button class="nav-btn" data-tab="profile" type="button">Profile</button>
+    </div>
+  </nav>
 
   <script>
     const SUPABASE_URL = 'https://ubfyjizxsqmfpkjerkmr.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_eCFGwXBKdg5NXaSf4h5ccA_ZH6LGOne';
     const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    const STORAGE_KEY = 'pmc_study_v2';
 
     let currentUser = null;
     let activeGroupId = null;
+    let swSubject = 'physics';
+    let manSubject = 'physics';
+    let swSeconds = 0;
+    let swInterval = null;
+    let barChart = null;
+    let doughnutChart = null;
 
-    const localStore = {
-      get() {
-        try {
-          return JSON.parse(localStorage.getItem('pmc_local_v1') || '{}');
-        } catch {
-          return {};
-        }
-      },
-      set(v) {
-        localStorage.setItem('pmc_local_v1', JSON.stringify(v));
-      }
-    };
-
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+    }
+    function saveState(s) { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
+    function ensureState() {
+      const s = loadState();
+      s.logs = Array.isArray(s.logs) ? s.logs : [];
+      s.medDays = Array.isArray(s.medDays) ? s.medDays : [];
+      s.profile = s.profile || { name: 'Pujith Nilanga', goalHrs: 8, defaultSubject: 'physics', light: false };
+      return s;
+    }
     function showStatus(msg, isErr = false) {
-      const box = document.getElementById('statusBox');
-      box.textContent = msg;
-      box.className = `status ${isErr ? 'err' : 'ok'}`;
-      box.classList.remove('hidden');
+      const el = document.getElementById('statusBox');
+      el.textContent = msg;
+      el.className = `status ${isErr ? 'err' : 'ok'} no-print`;
+      el.classList.remove('hidden');
+    }
+    function fmtDur(mins) {
+      const m = Math.max(0, Math.round(mins));
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      return h > 0 ? `${h}h ${r}m` : `${r}m`;
+    }
+    function todayStr() { return new Date().toISOString().slice(0, 10); }
+    function currentMonthStr() { return document.getElementById('monthSelect').value || todayStr().slice(0, 7); }
+
+    function switchTab(tab) {
+      const titles = { analyzer: 'Personal Analyzer', groups: 'Study Groups', profile: 'Profile Settings' };
+      document.getElementById('pageTitle').textContent = titles[tab] || 'PMC Study Analyzer';
+      ['analyzer', 'groups', 'profile'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      if (tab === 'analyzer') renderAll();
+      if (tab === 'groups') refreshGroupsView();
     }
 
-    function ensureClient() {
-      if (!sb) {
-        showStatus('Supabase client not ready.', true);
-        return false;
-      }
-      return true;
-    }
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
 
-    function currentMonthKey() {
-      return document.getElementById('monthSelect').value || new Date().toISOString().slice(0, 7);
-    }
+    function initControls() {
+      const st = ensureState();
+      if (st.profile.light) document.body.classList.add('light');
+      document.getElementById('themeBtn').textContent = st.profile.light ? '🌙 Dark Theme' : '☀️ Light Theme';
+      document.getElementById('displayNameInput').value = st.profile.name || '';
+      document.getElementById('goalInput').value = st.profile.goalHrs || 8;
+      document.getElementById('defaultSubSelect').value = st.profile.defaultSubject || 'physics';
+      swSubject = manSubject = st.profile.defaultSubject || 'physics';
 
-    function todayKey() {
-      return new Date().toISOString().slice(0, 10);
-    }
-
-    function populateMonths() {
-      const select = document.getElementById('monthSelect');
       const now = new Date();
-      const opts = [];
-      for (let i = -2; i <= 2; i++) {
+      document.getElementById('todayLabel').textContent = now.toLocaleDateString('en-US', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      });
+      document.getElementById('manDateInput').value = todayStr();
+
+      const sel = document.getElementById('monthSelect');
+      const months = [];
+      for (let i = -3; i <= 1; i++) {
         const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        opts.push(key);
+        const label = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+        months.push({ key, label });
       }
       const def = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      select.innerHTML = opts.map((m) => `<option value="${m}" ${m === def ? 'selected' : ''}>${m}</option>`).join('');
+      sel.innerHTML = months.map(m => `<option value="${m.key}" ${m.key === def ? 'selected' : ''}>${m.label}</option>`).join('');
     }
 
-    function renderMeditate() {
-      const data = localStore.get();
-      const days = data.meditateDays || [];
-      document.getElementById('meditateBadge').textContent = `${days.length} days (${days.length * 5}m)`;
+    function addLog(date, subject, mins, topic) {
+      const st = ensureState();
+      st.logs.unshift({ id: String(Date.now() + Math.random()), date, subject, mins: Number(mins), topic: (topic || '').trim() });
+      saveState(st);
+      renderAll();
+      showStatus(`Logged ${mins}m (${subject}) on ${date}.`);
     }
 
-    async function renderPersonalAnalyzer() {
-      const data = localStore.get();
-      const month = currentMonthKey();
-      const today = todayKey();
-      const goal = Number(document.getElementById('goalInput').value || data.goalHours || 6);
-
-      const subjects = (data.subjects && data.subjects[month]) || { physics: 0, chemistry: 0, maths: 0 };
-      const todayHours = Number(((data.todayHours && data.todayHours[today]) || 0));
-      let monthHours = Number((data.monthHours && data.monthHours[month]) || 0);
-
-      if (sb && currentUser) {
-        const { data: rows, error } = await sb
-          .from('user_progress')
-          .select('hours, month_key, subject')
-          .eq('user_id', currentUser.id)
-          .eq('month_key', month);
-
-        if (!error && Array.isArray(rows) && rows.length) {
-          const cloudSum = rows.reduce((sum, r) => sum + Number(r.hours || 0), 0);
-          if (cloudSum > 0) monthHours = cloudSum;
-        }
+    function renderMeditateGrid(monthKey, st) {
+      const [y, m] = monthKey.split('-').map(Number);
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const set = new Set(st.medDays);
+      let count = 0;
+      let html = '';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ds = `${monthKey}-${String(d).padStart(2, '0')}`;
+        const done = set.has(ds);
+        if (done) count++;
+        html += `<button type="button" class="day-btn ${done ? 'done' : ''}" data-med-date="${ds}"><span>🙏</span><span>${d}</span></button>`;
       }
-
-      const pct = goal > 0 ? Math.min(100, Math.round((monthHours / goal) * 100)) : 0;
-      const remaining = Math.max(0, +(goal - monthHours).toFixed(1));
-      const medDays = (data.meditateDays || []).length;
-
-      document.getElementById('paMonthHours').textContent = `${monthHours}h`;
-      document.getElementById('paGoalPct').textContent = `${pct}%`;
-      document.getElementById('paRemaining').textContent = `${remaining}h`;
-      document.getElementById('paMeditateStat').textContent = `${medDays} days (${medDays * 5}m)`;
-      document.getElementById('paGoalBar').style.width = `${pct}%`;
-      document.getElementById('paPhysics').textContent = `${Number(subjects.physics || 0)}h`;
-      document.getElementById('paChemistry').textContent = `${Number(subjects.chemistry || 0)}h`;
-      document.getElementById('paMaths').textContent = `${Number(subjects.maths || 0)}h`;
-      document.getElementById('paTodayHours').textContent = `${todayHours}h`;
+      document.getElementById('medGrid').innerHTML = html;
+      document.getElementById('medBadge').textContent = `${count}/${daysInMonth} days (${count * 5}m)`;
     }
 
-    async function loadLeaderboard() {
-      const body = document.getElementById('leaderboardBody');
-      if (!sb || !currentUser || !activeGroupId) {
-        body.innerHTML = '<tr><td colspan="4" class="muted">Sign in and create or join a group to see member progress.</td></tr>';
-        return;
-      }
+    function renderAll() {
+      const st = ensureState();
+      const monthKey = currentMonthStr();
+      const today = todayStr();
+      const goalMins = Math.max(1, Number(st.profile.goalHrs || 8) * 60);
 
-      const { data: members, error } = await sb
-        .from('group_members')
-        .select('user_id')
-        .eq('group_id', activeGroupId);
+      renderMeditateGrid(monthKey, st);
 
-      if (error || !members || !members.length) {
-        body.innerHTML = '<tr><td colspan="4" class="muted">No members in this group yet.</td></tr>';
-        return;
-      }
+      const monthLogs = st.logs.filter(l => l.date.startsWith(monthKey));
+      const todayLogs = st.logs.filter(l => l.date === today);
+      const sumBySub = (arr, sub) => arr.filter(l => l.subject === sub).reduce((a, b) => a + Number(b.mins || 0), 0);
 
-      const ids = members.map((m) => m.user_id);
-      const month = currentMonthKey();
-      const { data: progress } = await sb
-        .from('user_progress')
-        .select('user_id, email, hours, subject')
-        .in('user_id', ids)
-        .eq('month_key', month);
+      const tP = sumBySub(todayLogs, 'physics');
+      const tM = sumBySub(todayLogs, 'maths');
+      const tC = sumBySub(todayLogs, 'chemistry');
+      const tTot = tP + tM + tC;
 
-      const map = new Map();
-      ids.forEach((id) => map.set(id, { email: id === currentUser.id ? currentUser.email : id.slice(0, 8), month: 0, p: 0, m: 0, c: 0 }));
+      document.getElementById('dailyTotalText').textContent = fmtDur(tTot);
+      const pctGoal = Math.min(100, Math.round((tTot / goalMins) * 100));
+      document.getElementById('dailyGoalBar').style.width = `${pctGoal}%`;
+      document.getElementById('dailyGoalSub').textContent = `${pctGoal}% of ${st.profile.goalHrs}h goal`;
+      document.getElementById('todayPhy').textContent = fmtDur(tP);
+      document.getElementById('todayMath').textContent = fmtDur(tM);
+      document.getElementById('todayChem').textContent = fmtDur(tC);
 
-      (progress || []).forEach((row) => {
-        const entry = map.get(row.user_id) || { email: row.email || row.user_id.slice(0, 8), month: 0, p: 0, m: 0, c: 0 };
-        const h = Number(row.hours || 0);
-        entry.month += h;
-        if (row.subject === 'physics') entry.p += h;
-        if (row.subject === 'maths') entry.m += h;
-        if (row.subject === 'chemistry') entry.c += h;
-        if (row.email) entry.email = row.email;
-        map.set(row.user_id, entry);
+      const mP = sumBySub(monthLogs, 'physics');
+      const mM = sumBySub(monthLogs, 'maths');
+      const mC = sumBySub(monthLogs, 'chemistry');
+      const mTot = mP + mM + mC;
+      const activeDays = new Set(monthLogs.map(l => l.date)).size || 1;
+
+      document.getElementById('monthTotalText').textContent = fmtDur(mTot);
+      document.getElementById('monthAvgText').textContent = `Avg: ${fmtDur(mTot / activeDays)} / active day`;
+      const pairs = [['Physics', mP], ['Maths', mM], ['Chemistry', mC]].sort((a, b) => b[1] - a[1]);
+      document.getElementById('topFocusText').textContent = mTot > 0 ? `Top focus: ${pairs[0][0]}` : 'Top focus: -';
+
+      const pctSub = v => (mTot > 0 ? Math.round((v / mTot) * 100) : 0);
+      document.getElementById('balPhy').textContent = `${fmtDur(mP)} (${pctSub(mP)}%)`;
+      document.getElementById('balMath').textContent = `${fmtDur(mM)} (${pctSub(mM)}%)`;
+      document.getElementById('balChem').textContent = `${fmtDur(mC)} (${pctSub(mC)}%)`;
+
+      const [y, m] = monthKey.split('-').map(Number);
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const labels = Array.from({ length: daysInMonth }, (_, i) => String(i + 1));
+      const series = sub => labels.map(d => {
+        const ds = `${monthKey}-${String(d).padStart(2, '0')}`;
+        return +(sumBySub(monthLogs.filter(l => l.date === ds), sub) / 60).toFixed(2);
       });
 
-      const localToday = Number(((localStore.get().todayHours || {})[todayKey()]) || 0);
-      body.innerHTML = Array.from(map.entries())
-        .map(([uid, e]) => `
-          <tr>
-            <td>${e.email}</td>
-            <td>${uid === currentUser.id ? localToday + 'h' : '-'}</td>
-            <td>${e.month}h</td>
-            <td>${e.p}/${e.m}/${e.c}</td>
-          </tr>
-        `)
-        .join('');
+      if (barChart) barChart.destroy();
+      barChart = new Chart(document.getElementById('dailyBarChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Physics', data: series('physics'), backgroundColor: '#3b82f6' },
+            { label: 'Maths', data: series('maths'), backgroundColor: '#10b981' },
+            { label: 'Chemistry', data: series('chemistry'), backgroundColor: '#f59e0b' }
+          ]
+        },
+        options: { responsive: true, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+      });
+
+      if (doughnutChart) doughnutChart.destroy();
+      doughnutChart = new Chart(document.getElementById('balanceDoughnutChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Physics', 'Maths', 'Chemistry'],
+          datasets: [{ data: [mP, mM, mC], backgroundColor: ['#3b82f6', '#10b981', '#f59e0b'], borderWidth: 0 }]
+        },
+        options: { cutout: '65%' }
+      });
+
+      document.getElementById('logsBody').innerHTML = monthLogs.length
+        ? monthLogs.map(l => `<tr><td>${l.date}</td><td style="text-transform:capitalize;">${l.subject}</td><td>${l.topic || '-'}</td><td>${fmtDur(l.mins)}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="muted">No study logs for this month.</td></tr>';
     }
 
-    async function refreshSessionAndGroups() {
+    function renderSw() {
+      const h = String(Math.floor(swSeconds / 3600)).padStart(2, '0');
+      const m = String(Math.floor((swSeconds % 3600) / 60)).padStart(2, '0');
+      const s = String(swSeconds % 60).padStart(2, '0');
+      document.getElementById('swDisplay').textContent = `${h}:${m}:${s}`;
+      document.getElementById('swActiveBadge').textContent = swSubject[0].toUpperCase() + swSubject.slice(1);
+    }
+
+    document.querySelectorAll('[data-sw-sub]').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-sw-sub]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      swSubject = btn.dataset.swSub;
+      renderSw();
+    }));
+    document.querySelectorAll('[data-man-sub]').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-man-sub]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      manSubject = btn.dataset.manSub;
+    }));
+
+    document.getElementById('swStartBtn').addEventListener('click', () => {
+      if (!swInterval) swInterval = setInterval(() => { swSeconds++; renderSw(); }, 1000);
+    });
+    document.getElementById('swPauseBtn').addEventListener('click', () => { clearInterval(swInterval); swInterval = null; });
+    document.getElementById('swSaveBtn').addEventListener('click', () => {
+      clearInterval(swInterval); swInterval = null;
+      addLog(todayStr(), swSubject, Math.max(1, Math.round(swSeconds / 60)), document.getElementById('swTopicInput').value);
+      swSeconds = 0; document.getElementById('swTopicInput').value = ''; renderSw();
+    });
+    document.getElementById('manSaveBtn').addEventListener('click', () => {
+      const mins = Number(document.getElementById('manMinsInput').value || 0);
+      if (mins <= 0) return showStatus('Enter duration in minutes.', true);
+      addLog(document.getElementById('manDateInput').value || todayStr(), manSubject, mins, document.getElementById('manTopicInput').value);
+      document.getElementById('manTopicInput').value = '';
+    });
+    document.getElementById('medGrid').addEventListener('click', e => {
+      const btn = e.target.closest('[data-med-date]');
+      if (!btn) return;
+      const st = ensureState();
+      const idx = st.medDays.indexOf(btn.dataset.medDate);
+      if (idx >= 0) st.medDays.splice(idx, 1); else st.medDays.push(btn.dataset.medDate);
+      saveState(st); renderAll();
+    });
+    document.getElementById('monthSelect').addEventListener('change', () => { renderAll(); if (currentUser) loadLeaderboard(); });
+    document.getElementById('pdfBtn').addEventListener('click', () => window.print());
+
+    // Profile Settings
+    document.getElementById('saveProfileBtn').addEventListener('click', async () => {
+      const st = ensureState();
+      st.profile.name = document.getElementById('displayNameInput').value.trim() || 'Pujith Nilanga';
+      st.profile.goalHrs = Math.max(1, Number(document.getElementById('goalInput').value || 8));
+      st.profile.defaultSubject = document.getElementById('defaultSubSelect').value;
+      saveState(st);
+      if (sb && currentUser) {
+        await sb.auth.updateUser({ data: { full_name: st.profile.name } });
+      }
+      renderAll();
+      showStatus('Profile settings saved.');
+    });
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      const st = ensureState();
+      st.profile.light = !st.profile.light;
+      saveState(st);
+      document.body.classList.toggle('light', st.profile.light);
+      document.getElementById('themeBtn').textContent = st.profile.light ? '🌙 Dark Theme' : '☀️ Light Theme';
+    });
+    document.getElementById('resetAllBtn').addEventListener('click', () => {
+      if (!confirm('Reset all local study logs and meditation marks?')) return;
+      const st = ensureState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ profile: st.profile, logs: [], medDays: [] }));
+      renderAll();
+      showStatus('Local logs reset.');
+    });
+
+    // Auth & Groups
+    async function refreshSession() {
       if (!sb) return;
       const { data: { session } } = await sb.auth.getSession();
       currentUser = session?.user || null;
-
-      document.getElementById('authCard').classList.toggle('hidden', !!currentUser);
-      document.getElementById('groupCard').classList.toggle('hidden', !currentUser);
-      if (!currentUser) {
-        await renderPersonalAnalyzer();
-        await loadLeaderboard();
-        return;
+      document.getElementById('signedOutBox').classList.toggle('hidden', !!currentUser);
+      document.getElementById('signedInBox').classList.toggle('hidden', !currentUser);
+      if (currentUser) {
+        document.getElementById('profileEmailText').textContent = currentUser.email;
+        const metaName = currentUser.user_metadata?.full_name;
+        if (metaName) document.getElementById('displayNameInput').value = metaName;
       }
+      refreshGroupsView();
+    }
 
-      document.getElementById('userLabel').textContent = currentUser.email;
+    async function refreshGroupsView() {
+      document.getElementById('groupAuthNotice').classList.toggle('hidden', !!currentUser);
+      document.getElementById('groupWorkspace').classList.toggle('hidden', !currentUser);
+      if (!sb || !currentUser) return;
 
-      const { data: memberships, error } = await sb
-        .from('group_members')
-        .select('group_id, groups(id, name, join_code)')
-        .eq('user_id', currentUser.id);
-
-      if (error) {
-        showStatus(`Groups load error: ${error.message}`, true);
-        return;
-      }
-
-      const select = document.getElementById('groupSelect');
-      select.innerHTML = '';
-      (memberships || []).forEach((m) => {
+      const { data: mems } = await sb.from('group_members').select('group_id, groups(id,name,join_code)').eq('user_id', currentUser.id);
+      const sel = document.getElementById('groupSelect');
+      sel.innerHTML = '';
+      (mems || []).forEach(m => {
         if (!m.groups) return;
         const opt = document.createElement('option');
         opt.value = m.groups.id;
         opt.textContent = `${m.groups.name} (${m.groups.join_code})`;
-        select.appendChild(opt);
+        sel.appendChild(opt);
       });
-
-      activeGroupId = select.value || null;
-      document.getElementById('activeGroupLabel').textContent = activeGroupId ? 'Active group selected' : 'No group yet';
-      await renderPersonalAnalyzer();
+      activeGroupId = sel.value || null;
+      const selected = (mems || []).find(m => m.groups && m.groups.id === activeGroupId)?.groups;
+      document.getElementById('activeGroupTitle').textContent = selected ? selected.name : 'No group selected';
+      document.getElementById('activeGroupCode').textContent = selected ? `Join code: ${selected.join_code}` : 'Create or join a group below';
       await loadLeaderboard();
     }
 
-    document.getElementById('themeBtn').addEventListener('click', () => {
-      document.body.classList.toggle('light');
-      document.getElementById('themeBtn').textContent = document.body.classList.contains('light') ? '🌙 Dark' : '☀️ Light';
-    });
-
-    document.getElementById('meditateBtn').addEventListener('click', () => {
-      const today = todayKey();
-      const data = localStore.get();
-      data.meditateDays = Array.from(new Set([...(data.meditateDays || []), today]));
-      localStore.set(data);
-      renderMeditate();
-      renderPersonalAnalyzer();
-      showStatus(`Marked 5m meditation for ${today}`);
-    });
-
-    document.getElementById('signUpBtn').addEventListener('click', async () => {
-      if (!ensureClient()) return;
-      const email = document.getElementById('emailInput').value.trim();
-      const password = document.getElementById('passwordInput').value;
-      const { error } = await sb.auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: 'https://itzpujith.github.io/PMC-study/' }
+    async function loadLeaderboard() {
+      const tb = document.getElementById('lbBody');
+      if (!sb || !currentUser || !activeGroupId) {
+        tb.innerHTML = '<tr><td colspan="3" class="muted">No active group.</td></tr>';
+        return;
+      }
+      const { data: mems } = await sb.from('group_members').select('user_id').eq('group_id', activeGroupId);
+      const ids = (mems || []).map(m => m.user_id);
+      if (!ids.length) return;
+      const { data: prog } = await sb.from('user_progress').select('user_id,email,hours,subject').in('user_id', ids).eq('month_key', currentMonthStr());
+      const map = new Map();
+      ids.forEach(id => map.set(id, { email: id === currentUser.id ? currentUser.email : id.slice(0, 8), m: 0, p: 0, mt: 0, c: 0 }));
+      (prog || []).forEach(r => {
+        const e = map.get(r.user_id) || { email: r.email || r.user_id.slice(0, 8), m: 0, p: 0, mt: 0, c: 0 };
+        const h = Number(r.hours || 0);
+        e.m += h;
+        if (r.subject === 'physics') e.p += h;
+        if (r.subject === 'maths') e.mt += h;
+        if (r.subject === 'chemistry') e.c += h;
+        map.set(r.user_id, e);
       });
-      if (error) return showStatus(`Sign up error: ${error.message}`, true);
-      showStatus('Signed up! Check email if confirmation is required, then Sign In.');
-    });
+      tb.innerHTML = Array.from(map.values()).map(e => `<tr><td>${e.email}</td><td>${e.m}h</td><td>${e.p}/${e.mt}/${e.c}</td></tr>`).join('');
+    }
 
     document.getElementById('signInBtn').addEventListener('click', async () => {
-      if (!ensureClient()) return;
-      const email = document.getElementById('emailInput').value.trim();
-      const password = document.getElementById('passwordInput').value;
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) return showStatus(`Sign in error: ${error.message}`, true);
-      showStatus('Signed in.');
-      await refreshSessionAndGroups();
+      const { error } = await sb.auth.signInWithPassword({
+        email: document.getElementById('emailInput').value.trim(),
+        password: document.getElementById('passwordInput').value
+      });
+      if (error) return showStatus(error.message, true);
+      showStatus('Signed in.'); await refreshSession();
     });
-
-    document.getElementById('signOutBtn').addEventListener('click', async () => {
-      if (!ensureClient()) return;
-      await sb.auth.signOut();
-      await refreshSessionAndGroups();
-      showStatus('Signed out.');
+    document.getElementById('signUpBtn').addEventListener('click', async () => {
+      const { error } = await sb.auth.signUp({
+        email: document.getElementById('emailInput').value.trim(),
+        password: document.getElementById('passwordInput').value,
+        options: { emailRedirectTo: 'https://itzpujith.github.io/PMC-study/' }
+      });
+      if (error) return showStatus(error.message, true);
+      showStatus('Signed up! Check email if confirmation is required.');
     });
+    document.getElementById('signOutBtn').addEventListener('click', async () => { await sb.auth.signOut(); await refreshSession(); });
 
     document.getElementById('createGroupBtn').addEventListener('click', async () => {
-      if (!ensureClient() || !currentUser) return;
       const name = document.getElementById('groupNameInput').value.trim();
-      if (!name) return showStatus('Enter a group name.', true);
-      const joinCode = Math.random().toString(36).slice(2, 8).toUpperCase();
-
-      const { data: grp, error } = await sb
-        .from('groups')
-        .insert({ name, join_code: joinCode, created_by: currentUser.id })
-        .select()
-        .single();
-      if (error) return showStatus(`Create group error: ${error.message}`, true);
-
+      if (!name || !currentUser) return;
+      const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+      const { data: grp, error } = await sb.from('groups').insert({ name, join_code: code, created_by: currentUser.id }).select().single();
+      if (error) return showStatus(error.message, true);
       await sb.from('group_members').insert({ group_id: grp.id, user_id: currentUser.id });
       document.getElementById('groupNameInput').value = '';
-      showStatus(`Group "${name}" created (${joinCode}).`);
-      await refreshSessionAndGroups();
+      showStatus(`Created group "${name}" (${code}).`);
+      await refreshGroupsView();
     });
-
     document.getElementById('joinGroupBtn').addEventListener('click', async () => {
-      if (!ensureClient() || !currentUser) return;
       const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
-      if (!code) return showStatus('Enter a join code.', true);
-
-      const { data: grp, error } = await sb.from('groups').select('id, name').eq('join_code', code).single();
-      if (error || !grp) return showStatus('Group not found.', true);
-
-      const { error: mErr } = await sb.from('group_members').insert({ group_id: grp.id, user_id: currentUser.id });
-      if (mErr) return showStatus(`Join error: ${mErr.message}`, true);
+      const { data: grp } = await sb.from('groups').select('id').eq('join_code', code).single();
+      if (!grp || !currentUser) return showStatus('Group not found.', true);
+      await sb.from('group_members').insert({ group_id: grp.id, user_id: currentUser.id });
       document.getElementById('joinCodeInput').value = '';
-      showStatus(`Joined ${grp.name}.`);
-      await refreshSessionAndGroups();
+      showStatus('Joined group.');
+      await refreshGroupsView();
     });
-
-    document.getElementById('groupSelect').addEventListener('change', async (e) => {
-      activeGroupId = e.target.value || null;
-      await loadLeaderboard();
-    });
-
-    document.getElementById('saveHoursBtn').addEventListener('click', async () => {
-      const addHours = Number(document.getElementById('hoursInput').value || 0);
-      if (addHours <= 0) return showStatus('Enter hours greater than 0.', true);
-
-      const month = currentMonthKey();
-      const today = todayKey();
-      const subject = document.getElementById('subjectSelect').value;
-      const data = localStore.get();
-
-      data.goalHours = Number(document.getElementById('goalInput').value || 6);
-      data.todayHours = data.todayHours || {};
-      data.todayHours[today] = Number(data.todayHours[today] || 0) + addHours;
-
-      data.monthHours = data.monthHours || {};
-      data.monthHours[month] = Number(data.monthHours[month] || 0) + addHours;
-
-      data.subjects = data.subjects || {};
-      data.subjects[month] = data.subjects[month] || { physics: 0, chemistry: 0, maths: 0 };
-      data.subjects[month][subject] = Number(data.subjects[month][subject] || 0) + addHours;
-
-      localStore.set(data);
-      document.getElementById('hoursInput').value = '';
-      await renderPersonalAnalyzer();
-      showStatus(`Saved ${addHours}h (${subject}) locally.`);
-    });
+    document.getElementById('groupSelect').addEventListener('change', e => { activeGroupId = e.target.value; refreshGroupsView(); });
+    document.getElementById('refreshLbBtn').addEventListener('click', loadLeaderboard);
 
     document.getElementById('syncBtn').addEventListener('click', async () => {
-      if (!ensureClient() || !currentUser) return showStatus('Sign in first to sync.', true);
-      const month = currentMonthKey();
-      const data = localStore.get();
-      const subjects = (data.subjects && data.subjects[month]) || { physics: 0, chemistry: 0, maths: 0 };
-
-      const payloads = ['physics', 'chemistry', 'maths'].map((sub) => ({
-        user_id: currentUser.id,
-        email: currentUser.email,
-        month_key: month,
-        subject: sub,
-        hours: Number(subjects[sub] || 0)
+      if (!sb || !currentUser) return showStatus('Sign in from Profile first.', true);
+      const monthKey = currentMonthStr();
+      const logs = ensureState().logs.filter(l => l.date.startsWith(monthKey));
+      const sumH = sub => +(logs.filter(l => l.subject === sub).reduce((a, b) => a + Number(b.mins || 0), 0) / 60).toFixed(2);
+      const payloads = ['physics', 'maths', 'chemistry'].map(sub => ({
+        user_id: currentUser.id, email: currentUser.email, month_key: monthKey, subject: sub, hours: sumH(sub)
       }));
-
       const { error } = await sb.from('user_progress').upsert(payloads, { onConflict: 'user_id,month_key,subject' });
       if (error) return showStatus(`Sync error: ${error.message}`, true);
-
       showStatus('Synced to Supabase.');
-      await renderPersonalAnalyzer();
       await loadLeaderboard();
     });
 
-    document.getElementById('monthSelect').addEventListener('change', async () => {
-      await renderPersonalAnalyzer();
-      await loadLeaderboard();
-    });
-
-    document.getElementById('goalInput').addEventListener('input', renderPersonalAnalyzer);
-
-    populateMonths();
-    renderMeditate();
-    refreshSessionAndGroups();
+    initControls();
+    renderSw();
+    renderAll();
+    refreshSession();
   </script>
 </body>
 </html>
