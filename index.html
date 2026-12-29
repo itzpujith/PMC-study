@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>PMC Study Analyzer</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#070c18" />
   <style>
     :root {
       --bg: #070c18;
@@ -47,7 +49,7 @@
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
     h1 { margin: 0; font-size: 1.45rem; }
-    h2 { margin: 0; font-size: 1.05rem; }
+    h2 { margin: 0; font-size: 1.08rem; }
     .muted { color: var(--muted); font-size: 0.88rem; }
     .pill {
       background: var(--card-2);
@@ -201,12 +203,21 @@
 
       <div class="card">
         <h2>Monthly Daily Study Graph (Hours)</h2>
-        <canvas id="dailyBarChart" height="220"></canvas>
+        <div class="muted">Daily total work time stacked by Physics, Maths &amp; Chemistry</div>
+        <div class="row" style="gap:14px;font-size:0.9rem;">
+          <span><span class="dot dot-p"></span>Physics</span>
+          <span><span class="dot dot-m"></span>Maths</span>
+          <span><span class="dot dot-c"></span>Chemistry</span>
+        </div>
+        <canvas id="dailyBarChart" height="260"></canvas>
       </div>
 
       <div class="card">
         <h2>Subject Balance (Month)</h2>
-        <canvas id="balanceDoughnutChart" height="200"></canvas>
+        <div class="muted">Percentage share across your 3 subjects</div>
+        <div style="max-width:340px;margin:8px auto;width:100%;">
+          <canvas id="balanceDoughnutChart" height="260"></canvas>
+        </div>
         <div class="between"><span><span class="dot dot-p"></span>Physics</span><strong id="balPhy">0h 0m (0%)</strong></div>
         <div class="between"><span><span class="dot dot-m"></span>Maths</span><strong id="balMath">0h 0m (0%)</strong></div>
         <div class="between"><span><span class="dot dot-c"></span>Chemistry</span><strong id="balChem">0h 0m (0%)</strong></div>
@@ -309,7 +320,7 @@
       </div>
 
       <div class="card">
-        <h2>Data & Storage</h2>
+        <h2>Data &amp; Storage</h2>
         <div class="muted">Local logs are stored in this browser (`pmc_study_v2`). Cloud sync updates `user_progress`.</div>
         <button id="resetAllBtn" class="btn-danger" type="button">Reset All Local Data</button>
       </div>
@@ -369,15 +380,15 @@
     function switchTab(tab) {
       const titles = { analyzer: 'Personal Analyzer', groups: 'Study Groups', profile: 'Profile Settings' };
       document.getElementById('pageTitle').textContent = titles[tab] || 'PMC Study Analyzer';
-      ['analyzer', 'groups', 'profile'].forEach(t => {
+      ['analyzer', 'groups', 'profile'].forEach((t) => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
       });
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
       if (tab === 'analyzer') renderAll();
       if (tab === 'groups') refreshGroupsView();
     }
 
-    document.querySelectorAll('.nav-btn').forEach(btn => {
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
@@ -405,7 +416,7 @@
         months.push({ key, label });
       }
       const def = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      sel.innerHTML = months.map(m => `<option value="${m.key}" ${m.key === def ? 'selected' : ''}>${m.label}</option>`).join('');
+      sel.innerHTML = months.map((m) => `<option value="${m.key}" ${m.key === def ? 'selected' : ''}>${m.label}</option>`).join('');
     }
 
     function addLog(date, subject, mins, topic) {
@@ -440,9 +451,9 @@
 
       renderMeditateGrid(monthKey, st);
 
-      const monthLogs = st.logs.filter(l => l.date.startsWith(monthKey));
-      const todayLogs = st.logs.filter(l => l.date === today);
-      const sumBySub = (arr, sub) => arr.filter(l => l.subject === sub).reduce((a, b) => a + Number(b.mins || 0), 0);
+      const monthLogs = st.logs.filter((l) => l.date.startsWith(monthKey));
+      const todayLogs = st.logs.filter((l) => l.date === today);
+      const sumBySub = (arr, sub) => arr.filter((l) => l.subject === sub).reduce((a, b) => a + Number(b.mins || 0), 0);
 
       const tP = sumBySub(todayLogs, 'physics');
       const tM = sumBySub(todayLogs, 'maths');
@@ -461,14 +472,14 @@
       const mM = sumBySub(monthLogs, 'maths');
       const mC = sumBySub(monthLogs, 'chemistry');
       const mTot = mP + mM + mC;
-      const activeDays = new Set(monthLogs.map(l => l.date)).size || 1;
+      const activeDays = new Set(monthLogs.map((l) => l.date)).size || 1;
 
       document.getElementById('monthTotalText').textContent = fmtDur(mTot);
       document.getElementById('monthAvgText').textContent = `Avg: ${fmtDur(mTot / activeDays)} / active day`;
       const pairs = [['Physics', mP], ['Maths', mM], ['Chemistry', mC]].sort((a, b) => b[1] - a[1]);
       document.getElementById('topFocusText').textContent = mTot > 0 ? `Top focus: ${pairs[0][0]}` : 'Top focus: -';
 
-      const pctSub = v => (mTot > 0 ? Math.round((v / mTot) * 100) : 0);
+      const pctSub = (v) => (mTot > 0 ? Math.round((v / mTot) * 100) : 0);
       document.getElementById('balPhy').textContent = `${fmtDur(mP)} (${pctSub(mP)}%)`;
       document.getElementById('balMath').textContent = `${fmtDur(mM)} (${pctSub(mM)}%)`;
       document.getElementById('balChem').textContent = `${fmtDur(mC)} (${pctSub(mC)}%)`;
@@ -476,10 +487,16 @@
       const [y, m] = monthKey.split('-').map(Number);
       const daysInMonth = new Date(y, m, 0).getDate();
       const labels = Array.from({ length: daysInMonth }, (_, i) => String(i + 1));
-      const series = sub => labels.map(d => {
-        const ds = `${monthKey}-${String(d).padStart(2, '0')}`;
-        return +(sumBySub(monthLogs.filter(l => l.date === ds), sub) / 60).toFixed(2);
-      });
+      const series = (sub) =>
+        labels.map((d) => {
+          const ds = `${monthKey}-${String(d).padStart(2, '0')}`;
+          return +(sumBySub(monthLogs.filter((l) => l.date === ds), sub) / 60).toFixed(2);
+        });
+
+      const gridColor = document.body.classList.contains('light')
+        ? 'rgba(15, 23, 42, 0.12)'
+        : 'rgba(148, 163, 184, 0.16)';
+      const tickColor = document.body.classList.contains('light') ? '#475569' : '#94a3b8';
 
       if (barChart) barChart.destroy();
       barChart = new Chart(document.getElementById('dailyBarChart'), {
@@ -487,26 +504,58 @@
         data: {
           labels,
           datasets: [
-            { label: 'Physics', data: series('physics'), backgroundColor: '#3b82f6' },
-            { label: 'Maths', data: series('maths'), backgroundColor: '#10b981' },
-            { label: 'Chemistry', data: series('chemistry'), backgroundColor: '#f59e0b' }
+            { label: 'Physics', data: series('physics'), backgroundColor: '#3b82f6', borderRadius: 3, barThickness: 5, maxBarThickness: 7 },
+            { label: 'Maths', data: series('maths'), backgroundColor: '#10b981', borderRadius: 3, barThickness: 5, maxBarThickness: 7 },
+            { label: 'Chemistry', data: series('chemistry'), backgroundColor: '#f59e0b', borderRadius: 3, barThickness: 5, maxBarThickness: 7 }
           ]
         },
-        options: { responsive: true, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: {
+              stacked: true,
+              grid: { display: false },
+              ticks: {
+                color: tickColor,
+                autoSkip: false,
+                maxRotation: 0,
+                callback(_, idx) {
+                  const day = idx + 1;
+                  return day % 2 === 1 || day === daysInMonth ? String(day) : '';
+                }
+              }
+            },
+            y: {
+              stacked: true,
+              beginAtZero: true,
+              border: { display: false },
+              grid: { color: gridColor },
+              ticks: {
+                color: tickColor,
+                stepSize: 0.5,
+                callback: (v) => Number(v).toFixed(1)
+              }
+            }
+          }
+        }
       });
+
+      const doughnutData = mTot > 0 ? [mP, mM, mC] : [1, 0, 0];
+      const doughnutColors = mTot > 0 ? ['#3b82f6', '#10b981', '#f59e0b'] : ['rgba(59,130,246,0.25)', 'transparent', 'transparent'];
 
       if (doughnutChart) doughnutChart.destroy();
       doughnutChart = new Chart(document.getElementById('balanceDoughnutChart'), {
         type: 'doughnut',
         data: {
           labels: ['Physics', 'Maths', 'Chemistry'],
-          datasets: [{ data: [mP, mM, mC], backgroundColor: ['#3b82f6', '#10b981', '#f59e0b'], borderWidth: 0 }]
+          datasets: [{ data: doughnutData, backgroundColor: doughnutColors, borderWidth: 0, hoverOffset: 4 }]
         },
-        options: { cutout: '65%' }
+        options: { responsive: true, cutout: '72%', plugins: { legend: { display: false } } }
       });
 
       document.getElementById('logsBody').innerHTML = monthLogs.length
-        ? monthLogs.map(l => `<tr><td>${l.date}</td><td style="text-transform:capitalize;">${l.subject}</td><td>${l.topic || '-'}</td><td>${fmtDur(l.mins)}</td></tr>`).join('')
+        ? monthLogs.map((l) => `<tr><td>${l.date}</td><td style="text-transform:capitalize;">${l.subject}</td><td>${l.topic || '-'}</td><td>${fmtDur(l.mins)}</td></tr>`).join('')
         : '<tr><td colspan="4" class="muted">No study logs for this month.</td></tr>';
     }
 
@@ -518,14 +567,14 @@
       document.getElementById('swActiveBadge').textContent = swSubject[0].toUpperCase() + swSubject.slice(1);
     }
 
-    document.querySelectorAll('[data-sw-sub]').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-sw-sub]').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('[data-sw-sub]').forEach((btn) => btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-sw-sub]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       swSubject = btn.dataset.swSub;
       renderSw();
     }));
-    document.querySelectorAll('[data-man-sub]').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-man-sub]').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('[data-man-sub]').forEach((btn) => btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-man-sub]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       manSubject = btn.dataset.manSub;
     }));
@@ -545,7 +594,7 @@
       addLog(document.getElementById('manDateInput').value || todayStr(), manSubject, mins, document.getElementById('manTopicInput').value);
       document.getElementById('manTopicInput').value = '';
     });
-    document.getElementById('medGrid').addEventListener('click', e => {
+    document.getElementById('medGrid').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-med-date]');
       if (!btn) return;
       const st = ensureState();
@@ -563,9 +612,7 @@
       st.profile.goalHrs = Math.max(1, Number(document.getElementById('goalInput').value || 8));
       st.profile.defaultSubject = document.getElementById('defaultSubSelect').value;
       saveState(st);
-      if (sb && currentUser) {
-        await sb.auth.updateUser({ data: { full_name: st.profile.name } });
-      }
+      if (sb && currentUser) await sb.auth.updateUser({ data: { full_name: st.profile.name } });
       renderAll();
       showStatus('Profile settings saved.');
     });
@@ -575,6 +622,7 @@
       saveState(st);
       document.body.classList.toggle('light', st.profile.light);
       document.getElementById('themeBtn').textContent = st.profile.light ? '🌙 Dark Theme' : '☀️ Light Theme';
+      renderAll();
     });
     document.getElementById('resetAllBtn').addEventListener('click', () => {
       if (!confirm('Reset all local study logs and meditation marks?')) return;
@@ -607,7 +655,7 @@
       const { data: mems } = await sb.from('group_members').select('group_id, groups(id,name,join_code)').eq('user_id', currentUser.id);
       const sel = document.getElementById('groupSelect');
       sel.innerHTML = '';
-      (mems || []).forEach(m => {
+      (mems || []).forEach((m) => {
         if (!m.groups) return;
         const opt = document.createElement('option');
         opt.value = m.groups.id;
@@ -615,7 +663,7 @@
         sel.appendChild(opt);
       });
       activeGroupId = sel.value || null;
-      const selected = (mems || []).find(m => m.groups && m.groups.id === activeGroupId)?.groups;
+      const selected = (mems || []).find((m) => m.groups && m.groups.id === activeGroupId)?.groups;
       document.getElementById('activeGroupTitle').textContent = selected ? selected.name : 'No group selected';
       document.getElementById('activeGroupCode').textContent = selected ? `Join code: ${selected.join_code}` : 'Create or join a group below';
       await loadLeaderboard();
@@ -628,12 +676,12 @@
         return;
       }
       const { data: mems } = await sb.from('group_members').select('user_id').eq('group_id', activeGroupId);
-      const ids = (mems || []).map(m => m.user_id);
+      const ids = (mems || []).map((m) => m.user_id);
       if (!ids.length) return;
       const { data: prog } = await sb.from('user_progress').select('user_id,email,hours,subject').in('user_id', ids).eq('month_key', currentMonthStr());
       const map = new Map();
-      ids.forEach(id => map.set(id, { email: id === currentUser.id ? currentUser.email : id.slice(0, 8), m: 0, p: 0, mt: 0, c: 0 }));
-      (prog || []).forEach(r => {
+      ids.forEach((id) => map.set(id, { email: id === currentUser.id ? currentUser.email : id.slice(0, 8), m: 0, p: 0, mt: 0, c: 0 }));
+      (prog || []).forEach((r) => {
         const e = map.get(r.user_id) || { email: r.email || r.user_id.slice(0, 8), m: 0, p: 0, mt: 0, c: 0 };
         const h = Number(r.hours || 0);
         e.m += h;
@@ -642,7 +690,7 @@
         if (r.subject === 'chemistry') e.c += h;
         map.set(r.user_id, e);
       });
-      tb.innerHTML = Array.from(map.values()).map(e => `<tr><td>${e.email}</td><td>${e.m}h</td><td>${e.p}/${e.mt}/${e.c}</td></tr>`).join('');
+      tb.innerHTML = Array.from(map.values()).map((e) => `<tr><td>${e.email}</td><td>${e.m}h</td><td>${e.p}/${e.mt}/${e.c}</td></tr>`).join('');
     }
 
     document.getElementById('signInBtn').addEventListener('click', async () => {
@@ -684,15 +732,15 @@
       showStatus('Joined group.');
       await refreshGroupsView();
     });
-    document.getElementById('groupSelect').addEventListener('change', e => { activeGroupId = e.target.value; refreshGroupsView(); });
+    document.getElementById('groupSelect').addEventListener('change', (e) => { activeGroupId = e.target.value; refreshGroupsView(); });
     document.getElementById('refreshLbBtn').addEventListener('click', loadLeaderboard);
 
     document.getElementById('syncBtn').addEventListener('click', async () => {
       if (!sb || !currentUser) return showStatus('Sign in from Profile first.', true);
       const monthKey = currentMonthStr();
-      const logs = ensureState().logs.filter(l => l.date.startsWith(monthKey));
-      const sumH = sub => +(logs.filter(l => l.subject === sub).reduce((a, b) => a + Number(b.mins || 0), 0) / 60).toFixed(2);
-      const payloads = ['physics', 'maths', 'chemistry'].map(sub => ({
+      const logs = ensureState().logs.filter((l) => l.date.startsWith(monthKey));
+      const sumH = (sub) => +(logs.filter((l) => l.subject === sub).reduce((a, b) => a + Number(b.mins || 0), 0) / 60).toFixed(2);
+      const payloads = ['physics', 'maths', 'chemistry'].map((sub) => ({
         user_id: currentUser.id, email: currentUser.email, month_key: monthKey, subject: sub, hours: sumH(sub)
       }));
       const { error } = await sb.from('user_progress').upsert(payloads, { onConflict: 'user_id,month_key,subject' });
@@ -700,6 +748,12 @@
       showStatus('Synced to Supabase.');
       await loadLeaderboard();
     });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
 
     initControls();
     renderSw();
