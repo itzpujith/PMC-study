@@ -1,303 +1,408 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
-  <script>
-window.addEventListener('error', (e) => {
-  alert('JS Error: ' + e.message + ' (Line: ' + e.lineno + ')');
-});
-window.addEventListener('unhandledrejection', (e) => {
-  alert('Promise Error: ' + (e.reason?.message || e.reason));
-});
-</script>
- <meta charset="UTF-8" />
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PMC Study Time Analyzer — Groups & Progress</title>
-  <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#4f46e5" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="apple-touch-icon" href="./icon-512.png" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <title>PMC Study Analyzer</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0b1020" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script>
-    tailwind.config = { darkMode: 'class' };
-  </script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-    body { font-family: 'Inter', sans-serif; }
+    :root {
+      --bg: #0b1020;
+      --card: #121a30;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #6366f1;
+      --green: #10b981;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    body.light {
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #4b5563;
+      --border: rgba(0, 0, 0, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    h1 { margin: 0; font-size: 20px; }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.2);
+      border: 1px solid rgba(99, 102, 241, 0.45);
+    }
+    input, select, button {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      font-size: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+    body.light input, body.light select { background: #f9fafb; }
+    input { width: 100%; }
+    button { cursor: pointer; font-weight: 600; }
+    .btn-primary { background: var(--accent); border: none; color: #fff; }
+    .btn-green { background: var(--green); border: none; color: #fff; }
+    .muted { color: var(--muted); font-size: 13px; }
+    #statusBox {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      word-break: break-word;
+    }
+    #statusBox.err { background: rgba(239, 68, 68, 0.16); border-color: var(--danger); color: #fecaca; }
+    #statusBox.ok { background: rgba(16, 185, 129, 0.16); border-color: var(--green); color: #a7f3d0; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    .hidden { display: none !important; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen p-4 md:p-8 transition-colors duration-200">
-  <div class="max-w-6xl mx-auto space-y-6">
-    <!-- Header -->
-    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
-      <div>
-        <div class="flex items-center gap-2.5">
-          <h1 class="text-2xl md:text-3xl font-bold tracking-tight">PMC Study Analyzer</h1>
-          <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">Groups Sync</span>
-        </div>
-        <p class="text-slate-500 dark:text-slate-400 text-sm mt-1" id="currentDateDisplay"></p>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1>PMC Study Analyzer</h1>
+      <span class="badge">Groups Sync</span>
+    </div>
+
+    <div id="statusBox"></div>
+
+    <div class="card">
+      <div class="row">
+        <select id="monthSelect">
+          <option value="2026-12">2026-12</option>
+          <option value="2027-01">2027-01</option>
+        </select>
+        <label class="muted">GOAL (HRS):
+          <input id="goalInput" type="number" value="6" min="1" max="24" style="width:72px;display:inline-block;" />
+        </label>
+        <button id="syncBtn" class="btn-green" type="button">☁️ Sync Now</button>
+        <button id="themeBtn" type="button">☀️ Light</button>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3.5 py-2 rounded-xl shadow-sm">
-          <label for="monthSelector" class="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Month:</label>
-          <input type="month" id="monthSelector" class="bg-transparent text-sm font-semibold focus:outline-none" />
-        </div>
-        <div class="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3.5 py-2 rounded-xl shadow-sm">
-          <label for="dailyGoalInput" class="text-xs text-slate-500 dark:text-slate-400 uppercase font-semibold">Goal (hrs):</label>
-          <input type="number" id="dailyGoalInput" min="0.5" max="24" step="0.5" value="6"
-            class="w-14 bg-slate-100 dark:bg-slate-800 text-sm font-semibold px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700" />
-        </div>
-        <button id="syncNowBtn" type="button"
-          class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition">
-          ☁️ Sync Now
-        </button>
-        <button id="themeToggleBtn" type="button"
-          class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5 rounded-xl shadow-sm text-xs font-semibold flex items-center gap-1.5">
-          <span id="themeIcon">☀️</span>
-          <span id="themeLabel">Light</span>
-        </button>
+    </div>
+
+    <div class="card" id="authCard">
+      <input id="nameInput" type="text" placeholder="Your Name" value="Pujith Nilanga" />
+      <input id="emailInput" type="email" placeholder="Email" />
+      <input id="passwordInput" type="password" placeholder="Password (min 6 chars)" />
+      <div class="row">
+        <button id="signInBtn" class="btn-primary" type="button" style="flex:1;">Sign In</button>
+        <button id="signUpBtn" type="button" style="flex:1;">Sign Up</button>
       </div>
-    </header>
-    <!-- Accounts & Groups Panel -->
-    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-2xl shadow-sm space-y-4">
-      <div id="authBox" class="grid grid-cols-1 md:grid-cols-4 gap-3">
-        <input id="authName" type="text" placeholder="Display Name (e.g., Kasun)"
-          class="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm" />
-        <input id="authEmail" type="email" placeholder="Email"
-          class="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm" />
-        <input id="authPassword" type="password" placeholder="Password (6+ chars)"
-          class="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm" />
-        <div class="flex gap-2">
-          <button id="signInBtn" type="button" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-semibold py-2">Sign In</button>
-          <button id="signUpBtn" type="button" class="flex-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 rounded-xl text-sm font-semibold py-2">Sign Up</button>
-        </div>
-      </div>
-      <div id="signedInBar" class="hidden flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div class="text-sm">
-          Signed in as <strong id="currentUserLabel" class="text-indigo-500"></strong>
-          <span id="syncStatusText" class="ml-2 text-xs text-slate-400"></span>
-        </div>
-        <button id="signOutBtn" type="button" class="text-xs font-semibold text-rose-500 hover:text-rose-400 self-start md:self-auto">Sign Out</button>
-      </div>
-      <div id="groupControls" class="hidden grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="flex gap-2">
-          <input id="newGroupName" type="text" placeholder="New group name (e.g., 2027 AL PMC)"
-            class="flex-1 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm" />
-          <button id="createGroupBtn" type="button" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 rounded-xl text-xs font-semibold">Create</button>
-        </div>
-        <div class="flex gap-2">
-          <input id="joinCodeInput" type="text" placeholder="Join code (e.g., PMC84K)"
-            class="flex-1 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm uppercase" />
-          <button id="joinGroupBtn" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 rounded-xl text-xs font-semibold">Join</button>
-        </div>
-        <div class="flex items-center gap-2">
-          <label for="activeGroupSelect" class="text-xs font-semibold text-slate-500">Group:</label>
-          <select id="activeGroupSelect" class="flex-1 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm"></select>
-        </div>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 uppercase">
-              <th class="py-2 px-2">Member</th>
-              <th class="py-2 px-2">Today</th>
-              <th class="py-2 px-2">Selected Month</th>
-              <th class="py-2 px-2">P / M / C (Month)</th>
-              <th class="py-2 px-2">Meditate Days</th>
-            </tr>
-          </thead>
-          <tbody id="groupLeaderboardBody" class="divide-y divide-slate-200 dark:divide-slate-800/60">
-            <tr><td colspan="5" class="py-4 text-center text-slate-500">Sign in and create or join a group to see members' progress.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-    <!-- Daily 5-Minute Meditate Monthly Tracker -->
-    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3.5">
+    </div>
+
+    <div class="card hidden" id="groupCard">
+      <div class="top">
         <div>
-          <div class="flex items-center gap-2">
-            <h2 class="text-sm font-semibold">Daily 5-Minute Meditate Mark</h2>
-            <span id="meditateMonthBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-600 dark:text-teal-400">0/0 days (0m)</span>
-          </div>
+          <strong id="userLabel">Signed in</strong>
+          <div class="muted" id="activeGroupLabel">No group selected</div>
         </div>
-        <button id="toggleTodayMeditateBtn" type="button"
-          class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300">
-          🧘 <span id="todayMeditateBtnText">Mark Today (5m)</span>
-        </button>
+        <button id="signOutBtn" type="button">Sign Out</button>
       </div>
-      <div id="meditateDaysGrid" class="grid grid-cols-7 sm:grid-cols-10 md:grid-cols-16 gap-1.5"></div>
-    </section>
-    <!-- Summary Cards -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
-        <p class="text-xs uppercase font-semibold text-slate-500">Daily Total</p>
-        <p class="text-3xl font-bold text-indigo-500 mt-2" id="todayTotalDisplay">0h 0m</p>
-        <p class="text-xs text-slate-500 mt-2" id="goalPercentageText">0% of daily goal</p>
+      <div class="row">
+        <input id="groupNameInput" type="text" placeholder="New group name" style="flex:1;min-width:160px;" />
+        <button id="createGroupBtn" class="btn-primary" type="button">Create</button>
       </div>
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
-        <p class="text-xs uppercase font-semibold text-slate-500">Today by Subject</p>
-        <div class="mt-2 space-y-1 text-xs">
-          <div class="flex justify-between"><span>Physics</span><span id="todayPhysics">0h 0m</span></div>
-          <div class="flex justify-between"><span>Maths</span><span id="todayMaths">0h 0m</span></div>
-          <div class="flex justify-between"><span>Chemistry</span><span id="todayChemistry">0h 0m</span></div>
-        </div>
+      <div class="row">
+        <input id="joinCodeInput" type="text" placeholder="Join code" style="flex:1;min-width:160px;" />
+        <button id="joinGroupBtn" type="button">Join</button>
       </div>
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
-        <p class="text-xs uppercase font-semibold text-slate-500">Monthly Total</p>
-        <p class="text-3xl font-bold text-emerald-500 mt-2" id="monthlyTotalDisplay">0h 0m</p>
-        <p class="text-xs text-slate-500 mt-2" id="monthlySessionsText">0 sessions</p>
+      <select id="groupSelect"></select>
+      <div class="row">
+        <input id="hoursInput" type="number" step="0.5" min="0" placeholder="Add study hours today" style="flex:1;" />
+        <button id="addHoursBtn" class="btn-green" type="button">Save Hours</button>
       </div>
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-2xl shadow-sm">
-        <p class="text-xs uppercase font-semibold text-slate-500">Monthly Daily Avg</p>
-        <p class="text-3xl font-bold text-amber-500 mt-2" id="monthlyAvgDisplay">0h 0m</p>
-        <p class="text-xs text-slate-500 mt-2" id="monthlyTopSubjectText">Top focus: —</p>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead>
+          <tr>
+            <th>MEMBER</th>
+            <th>TODAY</th>
+            <th>MONTH</th>
+            <th>P/M/C</th>
+          </tr>
+        </thead>
+        <tbody id="leaderboardBody">
+          <tr>
+            <td colspan="4" class="muted">Sign in and create or join a group to see member progress.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="top">
+        <strong>Daily 5-Minute Meditate Mark</strong>
+        <span class="badge" id="meditateBadge">0/0 days (0m)</span>
       </div>
-    </section>
-    <!-- Stopwatch & Manual Entry -->
-    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl shadow-sm space-y-4">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold uppercase text-indigo-500">Live Stopwatch</span>
-          <span id="activeSubjectBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-500">Physics</span>
-        </div>
-        <div class="text-5xl font-mono font-bold text-center my-4" id="timerDisplay">00:00:00</div>
-        <div class="grid grid-cols-3 gap-2">
-          <button type="button" data-subj="Physics" class="timer-subj-btn py-2 rounded-xl text-xs font-semibold border border-blue-500 bg-blue-500/15 text-blue-500">Physics</button>
-          <button type="button" data-subj="Maths" class="timer-subj-btn py-2 rounded-xl text-xs font-semibold border border-slate-700">Maths</button>
-          <button type="button" data-subj="Chemistry" class="timer-subj-btn py-2 rounded-xl text-xs font-semibold border border-slate-700">Chemistry</button>
-        </div>
-        <input id="timerNoteInput" type="text" placeholder="Optional topic note"
-          class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2 text-sm" />
-        <div class="grid grid-cols-3 gap-2">
-          <button id="startTimerBtn" class="bg-indigo-600 text-white py-2.5 rounded-xl text-sm font-semibold">Start</button>
-          <button id="pauseTimerBtn" class="bg-slate-700 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40" disabled>Pause</button>
-          <button id="saveTimerBtn" class="bg-emerald-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-40" disabled>Save Log</button>
-        </div>
-      </div>
-      <form id="manualForm" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl shadow-sm space-y-4">
-        <span class="text-xs font-semibold uppercase text-emerald-500">Quick Manual Log</span>
-        <div class="grid grid-cols-3 gap-2">
-          <label class="cursor-pointer"><input type="radio" name="manualSubject" value="Physics" checked class="peer sr-only" /><div class="text-center py-2 rounded-xl text-xs font-semibold border border-slate-700 peer-checked:border-blue-500 peer-checked:bg-blue-500/15">Physics</div></label>
-          <label class="cursor-pointer"><input type="radio" name="manualSubject" value="Maths" class="peer sr-only" /><div class="text-center py-2 rounded-xl text-xs font-semibold border border-slate-700 peer-checked:border-emerald-500 peer-checked:bg-emerald-500/15">Maths</div></label>
-          <label class="cursor-pointer"><input type="radio" name="manualSubject" value="Chemistry" class="peer sr-only" /><div class="text-center py-2 rounded-xl text-xs font-semibold border border-slate-700 peer-checked:border-amber-500 peer-checked:bg-amber-500/15">Chemistry</div></label>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <input id="manualMinutes" type="number" required min="1" max="720" placeholder="Minutes (e.g., 60)"
-            class="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2 text-sm" />
-          <input id="manualDate" type="date" required
-            class="bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2 text-sm" />
-        </div>
-        <input id="manualNote" type="text" placeholder="Topic / Notes (Optional)"
-          class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2 text-sm" />
-        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-xl text-sm">+ Log Study Session</button>
-      </form>
-    </section>
-    <!-- Chart -->
-    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl shadow-sm">
-      <h2 class="text-base font-semibold mb-3">Monthly Daily Study Graph (Hours)</h2>
-      <div class="h-64"><canvas id="monthlyBarChart"></canvas></div>
-    </section>
+      <button id="meditateBtn" type="button">🧘 Mark Today (5m)</button>
+    </div>
   </div>
+
   <script>
     const SUPABASE_URL = 'https://ubfyjizxsqmfpkjerkmr.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_eCFGwXBKdg5NXaSf4h5ccA_ZH6LGOne';
-    const supabaseConfigured = !SUPABASE_URL.startsWith('YOUR_');
-    const sb = supabaseConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-    const STORAGE_KEY = 'pmc_study_logs_v1';
-    const MEDITATE_KEY = 'pmc_meditate_days_v1';
-    const GOAL_KEY = 'pmc_daily_goal_v1';
-    const THEME_KEY = 'pmc_theme_v1';
-    let logs = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-    let meditateDays = JSON.parse(localStorage.getItem(MEDITATE_KEY)) || {};
-    let dailyGoalHours = parseFloat(localStorage.getItem(GOAL_KEY)) || 6;
-    let isDarkMode = (localStorage.getItem(THEME_KEY) || 'dark') === 'dark';
+    const SUPABASE_ANON_KEY = 'PASTE_SUPABASE_ANON_PUBLIC_KEY_HERE';
+
+    const statusBox = document.getElementById('statusBox');
+    function showStatus(msg, isErr = false) {
+      statusBox.textContent = msg;
+      statusBox.className = isErr ? 'err' : 'ok';
+      statusBox.style.display = 'block';
+    }
+
+    window.addEventListener('error', (e) => showStatus('JS Error: ' + e.message, true));
+    window.addEventListener('unhandledrejection', (e) => showStatus('Error: ' + (e.reason?.message || e.reason), true));
+
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      showStatus('Supabase SDK failed to load. Check internet/CDN.', true);
+    }
+
+    const sb = window.supabase?.createClient
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
     let currentUser = null;
-    let monthlyBarChart = null;
-    const getTodayISO = () => new Date().toLocaleDateString('en-CA');
-    const getCurrentMonthISO = () => getTodayISO().slice(0, 7);
-    const formatMins = (mins) => `${Math.floor(mins / 60)}h ${Math.round(mins % 60)}m`;
-    document.getElementById('currentDateDisplay').textContent = new Date().toLocaleDateString('en-US', {
-      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-    });
-    document.getElementById('manualDate').value = getTodayISO();
-    document.getElementById('monthSelector').value = getCurrentMonthISO();
-    document.getElementById('dailyGoalInput').value = dailyGoalHours;
-    function applyTheme() {
-      document.documentElement.classList.toggle('dark', isDarkMode);
-      document.getElementById('themeIcon').textContent = isDarkMode ? '☀️' : '🌙';
-      document.getElementById('themeLabel').textContent = isDarkMode ? 'Light' : 'Dark';
-      renderAll();
-    }
-    document.getElementById('themeToggleBtn').addEventListener('click', () => {
-      isDarkMode = !isDarkMode;
-      localStorage.setItem(THEME_KEY, isDarkMode ? 'dark' : 'light');
-      applyTheme();
-    });
-    document.getElementById('dailyGoalInput').addEventListener('change', (e) => {
-      dailyGoalHours = Math.max(0.5, parseFloat(e.target.value) || 6);
-      localStorage.setItem(GOAL_KEY, dailyGoalHours);
-      renderAll();
-    });
-    document.getElementById('monthSelector').addEventListener('change', async () => {
-      renderAll();
-      await loadGroupLeaderboard();
-    });
-    // Meditate
-    function toggleMeditateDay(dateKey) {
-      if (meditateDays[dateKey]) delete meditateDays[dateKey];
-      else meditateDays[dateKey] = 5;
-      localStorage.setItem(MEDITATE_KEY, JSON.stringify(meditateDays));
-      renderAll();
-      syncProgressToCloud();
-    }
-    document.getElementById('toggleTodayMeditateBtn').addEventListener('click', () => toggleMeditateDay(getTodayISO()));
-    // Stopwatch (timestamp-based)
-    let selectedTimerSubject = 'Physics';
-    let timerInterval = null, accumulatedMs = 0, runningSinceMs = null;
-    document.querySelectorAll('.timer-subj-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        selectedTimerSubject = btn.dataset.subj;
-        document.getElementById('activeSubjectBadge').textContent = selectedTimerSubject;
-      });
-    });
-    const refreshTimer = () => {
-      const sec = Math.floor((accumulatedMs + (runningSinceMs ? Date.now() - runningSinceMs : 0)) / 1000);
-      document.getElementById('timerDisplay').textContent =
-        `${String(Math.floor(sec/3600)).padStart(2,'0')}:${String(Math.floor((sec%3600)/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+    let activeGroupId = null;
+
+    const localStore = {
+      get() {
+        try { return JSON.parse(localStorage.getItem('pmc_local_v1') || '{}'); }
+        catch { return {}; }
+      },
+      set(v) { localStorage.setItem('pmc_local_v1', JSON.stringify(v)); }
     };
-    document.getElementById('startTimerBtn').addEventListener('click', () => {
-      if (runningSinceMs) return;
-      runningSinceMs = Date.now();
-      startTimerBtn.disabled = true; pauseTimerBtn.disabled = false; saveTimerBtn.disabled = false;
-      timerInterval = setInterval(refreshTimer, 500);
+
+    function renderMeditate() {
+      const data = localStore.get();
+      const days = data.meditateDays || [];
+      document.getElementById('meditateBadge').textContent = `${days.length} days (${days.length * 5}m)`;
+    }
+
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      document.body.classList.toggle('light');
+      document.getElementById('themeBtn').textContent =
+        document.body.classList.contains('light') ? '🌙 Dark' : '☀️ Light';
     });
-    document.getElementById('pauseTimerBtn').addEventListener('click', () => {
-      if (!runningSinceMs) return;
-      accumulatedMs += Date.now() - runningSinceMs; runningSinceMs = null;
-      clearInterval(timerInterval); timerInterval = null; refreshTimer();
-      startTimerBtn.disabled = false; pauseTimerBtn.disabled = true;
+
+    document.getElementById('meditateBtn').addEventListener('click', () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const data = localStore.get();
+      data.meditateDays = Array.from(new Set([...(data.meditateDays || []), today]));
+      localStore.set(data);
+      renderMeditate();
+      showStatus('Marked 5m meditation for ' + today);
     });
-    document.getElementById('saveTimerBtn').addEventListener('click', () => {
-      if (runningSinceMs) { accumulatedMs += Date.now() - runningSinceMs; runningSinceMs = null; }
-      clearInterval(timerInterval); timerInterval = null;
-      const mins = Math.max(1, Math.round(accumulatedMs / 60000));
-      addLog(selectedTimerSubject, mins, getTodayISO(), document.getElementById('timerNoteInput').value.trim());
-      accumulatedMs = 0; document.getElementById('timerNoteInput').value = '';
-      document.getElementById('timerDisplay').textContent = '00:00:00';
-      startTimerBtn.disabled = false; pauseTimerBtn.disabled = true; saveTimerBtn.disabled = true;
+
+    function ensureClient() {
+      if (!sb) { showStatus('Supabase client not ready.', true); return false; }
+      if (!SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.includes('PASTE_')) {
+        showStatus('Replace PASTE_SUPABASE_ANON_PUBLIC_KEY_HERE with your Supabase anon key.', true);
+        return false;
+      }
+      return true;
+    }
+
+    async function refreshSessionAndGroups() {
+      if (!sb) return;
+      const { data: { session } } = await sb.auth.getSession();
+      currentUser = session?.user || null;
+
+      document.getElementById('authCard').classList.toggle('hidden', !!currentUser);
+      document.getElementById('groupCard').classList.toggle('hidden', !currentUser);
+      if (!currentUser) return;
+
+      document.getElementById('userLabel').textContent = currentUser.email;
+
+      const { data: memberships, error } = await sb
+        .from('group_members')
+        .select('group_id, groups(id, name, join_code)')
+        .eq('user_id', currentUser.id);
+
+      if (error) { showStatus('Groups load error: ' + error.message, true); return; }
+
+      const select = document.getElementById('groupSelect');
+      select.innerHTML = '';
+      (memberships || []).forEach((m) => {
+        if (!m.groups) return;
+        const opt = document.createElement('option');
+        opt.value = m.groups.id;
+        opt.textContent = `${m.groups.name} (${m.groups.join_code})`;
+        select.appendChild(opt);
+      });
+
+      activeGroupId = select.value || null;
+      document.getElementById('activeGroupLabel').textContent =
+        activeGroupId ? 'Active group selected' : 'No group yet';
+      await loadLeaderboard();
+    }
+
+    async function loadLeaderboard() {
+      const tbody = document.getElementById('leaderboardBody');
+      if (!sb || !activeGroupId) return;
+      const month = document.getElementById('monthSelect').value;
+
+      const { data, error } = await sb
+        .from('user_progress')
+        .select('*')
+        .eq('group_id', activeGroupId)
+        .eq('month_key', month);
+
+      if (error) { showStatus('Leaderboard error: ' + error.message, true); return; }
+      if (!data || !data.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="muted">No progress synced yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.map((row) => `
+        <tr>
+          <td>${row.display_name || row.user_id.slice(0, 6)}</td>
+          <td>${row.today_hours ?? 0}h</td>
+          <td>${row.month_hours ?? 0}h</td>
+          <td>${row.pmc_label || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('signUpBtn').addEventListener('click', async () => {
+      if (!ensureClient()) return;
+      const email = document.getElementById('emailInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+      const displayName = document.getElementById('nameInput').value.trim() || 'Student';
+      const { error } = await sb.auth.signUp({
+        email, password, options: { data: { display_name: displayName } }
+      });
+      if (error) return showStatus('Sign up error: ' + error.message, true);
+      showStatus('Signed up! Check email if confirmation is enabled, then Sign In.');
+      await refreshSessionAndGroups();
     });
-    document.getElementById('manualForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const subject = document.querySelector('input[name="manualSubject"]:checked').value;
-      const minutes = parseInt(document.getElementById('manualMinutes').value, 10);
-      const date = document.getElementById('manualDate').value;
-      const note = document.getElementById('manualNote').value.trim();
-      addLog(subject, minutes, date, note);
-      e.target.reset();
-      document.getElementById('manualDate').value = getTodayISO();
+
+    document.getElementById('signInBtn').addEventListener('click', async () => {
+      if (!ensureClient()) return;
+      const email = document.getElementById('emailInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return showStatus('Sign in error: ' + error.message, true);
+      showStatus('Signed in!');
+      await refreshSessionAndGroups();
     });
-    function addLog(subject, minutes, date, note = '') {
-      logs.unshift({ id: Date.now(), subject, minutes,
+
+    document.getElementById('signOutBtn').addEventListener('click', async () => {
+      if (!sb) return;
+      await sb.auth.signOut();
+      currentUser = null;
+      activeGroupId = null;
+      await refreshSessionAndGroups();
+      showStatus('Signed out.');
+    });
+
+    document.getElementById('createGroupBtn').addEventListener('click', async () => {
+      if (!ensureClient() || !currentUser) return;
+      const name = document.getElementById('groupNameInput').value.trim();
+      if (!name) return showStatus('Enter a group name.', true);
+      const joinCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+
+      const { data: group, error } = await sb
+        .from('groups')
+        .insert({ name, join_code: joinCode, created_by: currentUser.id })
+        .select()
+        .single();
+      if (error) return showStatus('Create group error: ' + error.message, true);
+
+      await sb.from('group_members').insert({ group_id: group.id, user_id: currentUser.id });
+      showStatus(`Group "${name}" created! Code: ${joinCode}`);
+      await refreshSessionAndGroups();
+    });
+
+    document.getElementById('joinGroupBtn').addEventListener('click', async () => {
+      if (!ensureClient() || !currentUser) return;
+      const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+      const { data: group, error } = await sb
+        .from('groups').select('id, name').eq('join_code', code).single();
+      if (error || !group) return showStatus('Invalid join code.', true);
+
+      const { error: memErr } = await sb
+        .from('group_members').insert({ group_id: group.id, user_id: currentUser.id });
+      if (memErr) return showStatus('Join error: ' + memErr.message, true);
+      showStatus('Joined ' + group.name);
+      await refreshSessionAndGroups();
+    });
+
+    document.getElementById('groupSelect').addEventListener('change', async (e) => {
+      activeGroupId = e.target.value;
+      await loadLeaderboard();
+    });
+
+    document.getElementById('addHoursBtn').addEventListener('click', async () => {
+      const add = parseFloat(document.getElementById('hoursInput').value || '0');
+      if (!add) return;
+      const data = localStore.get();
+      const month = document.getElementById('monthSelect').value;
+      data.todayHours = (data.todayHours || 0) + add;
+      data.months = data.months || {};
+      data.months[month] = (data.months[month] || 0) + add;
+      localStore.set(data);
+      document.getElementById('hoursInput').value = '';
+      showStatus(`Saved +${add}h locally. Tap Sync Now to share.`);
+    });
+
+    document.getElementById('syncBtn').addEventListener('click', async () => {
+      if (!ensureClient() || !currentUser || !activeGroupId) {
+        return showStatus('Sign in and select a group first.', true);
+      }
+      const data = localStore.get();
+      const month = document.getElementById('monthSelect').value;
+      const displayName =
+        currentUser.user_metadata?.display_name ||
+        document.getElementById('nameInput').value.trim() ||
+        currentUser.email;
+
+      const { error } = await sb.from('user_progress').upsert({
+        group_id: activeGroupId,
+        user_id: currentUser.id,
+        month_key: month,
+        display_name: displayName,
+        today_hours: data.todayHours || 0,
+        month_hours: data.months?.[month] || 0,
+        pmc_label: 'Synced',
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'group_id,user_id,month_key' });
+
+      if (error) return showStatus('Sync error: ' + error.message, true);
+      showStatus('Synced to Supabase!');
+      await loadLeaderboard();
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    renderMeditate();
+    refreshSessionAndGroups();
+  </script>
+</body>
+</html>
