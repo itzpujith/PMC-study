@@ -74,11 +74,7 @@
     .btn-danger { background: var(--danger); color: #fff; border-color: transparent; }
     .pill-active { background: var(--accent); color: #fff; border-color: transparent; }
 
-    .med-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 8px;
-    }
+    .med-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
     .med-day {
       background: var(--card-2);
       border: 1px solid var(--line);
@@ -315,19 +311,29 @@
     <!-- TAB 3: PROFILE -->
     <section id="tab-profile" class="tab-pane hidden">
       <div class="card">
-        <h2>Profile & Cloud Sync</h2>
+        <h2>Profile, Account & Cloud Sync</h2>
+        <div id="authStatus" class="muted">Not signed in.</div>
         <div class="row">
           <input id="profileName" type="text" placeholder="Display Name" />
           <input id="sbUrl" type="text" placeholder="Supabase Project URL" />
           <input id="sbKey" type="password" placeholder="Supabase Anon Key" />
-          <input id="sbUserId" type="text" placeholder="User ID / Email" />
+          <input id="sbUserId" type="text" placeholder="User ID / Email (fallback)" />
+        </div>
+        <div class="row">
+          <input id="authEmail" type="email" placeholder="Account Email" />
+          <input id="authPassword" type="password" placeholder="Password (min 6 chars)" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="signUpBtn" class="btn-accent" type="button">Sign Up</button>
+          <button id="signInBtn" class="btn-ok" type="button">Sign In</button>
+          <button id="signOutBtn" class="btn-danger" type="button">Sign Out</button>
         </div>
         <label style="display:flex;gap:8px;align-items:center;">
           <input id="autoSyncToggle" type="checkbox" />
           Auto-sync to Supabase after changes
         </label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="saveProfileBtn" class="btn-ok" type="button">Save Profile</button>
+          <button id="saveProfileBtn" type="button">Save Profile</button>
           <button id="pullCloudBtn" type="button">Pull Cloud Data</button>
         </div>
       </div>
@@ -375,6 +381,9 @@
     let swTimer = null;
     let barChart = null;
     let donutChart = null;
+    let sbClient = null;
+    let sbClientKey = '';
+    let authSession = null;
 
     function todayISO() {
       const d = new Date();
@@ -424,6 +433,49 @@
     function daysInMonth(ym) {
       const [y, m] = ym.split('-').map(Number);
       return new Date(y, m, 0).getDate();
+    }
+
+    function getSupabaseClient() {
+      const { sbUrl, sbKey } = loadState().profile || {};
+      if (!sbUrl || !sbKey || !window.supabase) return null;
+      const key = `${sbUrl}::${sbKey}`;
+      if (!sbClient || sbClientKey !== key) {
+        sbClient = window.supabase.createClient(sbUrl, sbKey);
+        sbClientKey = key;
+      }
+      return sbClient;
+    }
+
+    function getEffectiveUserId() {
+      if (authSession?.user?.id) return authSession.user.id;
+      return (loadState().profile?.sbUserId || '').trim();
+    }
+
+    function renderAuthStatus() {
+      const el = document.getElementById('authStatus');
+      if (!el) return;
+      if (authSession?.user) {
+        el.textContent = `Signed in: ${authSession.user.email} (${authSession.user.id.slice(0, 8)}...)`;
+      } else {
+        const fallback = (loadState().profile?.sbUserId || '').trim();
+        el.textContent = fallback ? `Not signed in — using ID: ${fallback}` : 'Not signed in.';
+      }
+    }
+
+    async function initAuth() {
+      const client = getSupabaseClient();
+      if (!client) return renderAuthStatus();
+      try {
+        const { data } = await client.auth.getSession();
+        authSession = data?.session || null;
+        renderAuthStatus();
+        client.auth.onAuthStateChange((_ev, session) => {
+          authSession = session || null;
+          renderAuthStatus();
+        });
+      } catch (_) {
+        renderAuthStatus();
+      }
     }
 
     function populateMonths(st) {
@@ -609,6 +661,7 @@
       document.getElementById('sbUserId').value = st.profile.sbUserId || '';
       document.getElementById('autoSyncToggle').checked = Boolean(st.profile.autoSync);
       document.getElementById('syncMeta').textContent = st.lastSync ? `Synced: ${st.lastSync}` : 'Local ready';
+      renderAuthStatus();
     }
 
     async function maybeAutoSync(reason) {
@@ -799,7 +852,8 @@
       renderAll();
       showStatus('Group saved.');
     });
-    document.getElementById('saveProfileBtn').addEventListener('click', () => {
+
+    document.getElementById('saveProfileBtn').addEventListener('click', async () => {
       const st = loadState();
       st.profile = {
         name: document.getElementById('profileName').value.trim(),
@@ -809,18 +863,66 @@
         autoSync: document.getElementById('autoSyncToggle').checked
       };
       saveState(st);
+      sbClient = null;
+      await initAuth();
       renderAll();
       showStatus('Profile saved.');
     });
 
+    // Auth actions
+    document.getElementById('signUpBtn').addEventListener('click', async () => {
+      const client = getSupabaseClient();
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      if (!client) return showStatus('Save Supabase URL & Anon Key first.', true);
+      if (!email || password.length < 6) return showStatus('Enter email and 6+ char password.', true);
+      try {
+        const { data, error } = await client.auth.signUp({ email, password });
+        if (error) return showStatus(`Sign up failed: ${error.message}`, true);
+        authSession = data?.session || null;
+        renderAuthStatus();
+        showStatus('Account created. Check email if confirmation is enabled.');
+      } catch (err) {
+        showStatus(`Sign up error: ${err.message || err}`, true);
+      }
+    });
+
+    document.getElementById('signInBtn').addEventListener('click', async () => {
+      const client = getSupabaseClient();
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      if (!client) return showStatus('Save Supabase URL & Anon Key first.', true);
+      if (!email || !password) return showStatus('Enter email and password.', true);
+      try {
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) return showStatus(`Sign in failed: ${error.message}`, true);
+        authSession = data?.session || null;
+        renderAuthStatus();
+        showStatus('Signed in.');
+        await pullFromCloud();
+      } catch (err) {
+        showStatus(`Sign in error: ${err.message || err}`, true);
+      }
+    });
+
+    document.getElementById('signOutBtn').addEventListener('click', async () => {
+      const client = getSupabaseClient();
+      try {
+        if (client) await client.auth.signOut();
+      } catch (_) {}
+      authSession = null;
+      renderAuthStatus();
+      showStatus('Signed out.');
+    });
+
     async function syncToCloud(note = 'Manual') {
       const st = loadState();
-      const { sbUrl, sbKey, sbUserId } = st.profile || {};
-      if (!sbUrl || !sbKey || !sbUserId) return showStatus('Set Supabase credentials in Profile first.', true);
+      const client = getSupabaseClient();
+      const uid = getEffectiveUserId();
+      if (!client || !uid) return showStatus('Set Supabase credentials and Sign In (or User ID) in Profile first.', true);
       try {
-        const client = window.supabase.createClient(sbUrl, sbKey);
         const { error } = await client.from('user_progress').upsert({
-          user_id: sbUserId,
+          user_id: uid,
           data: { logs: st.logs, medDays: st.medDays, groups: st.groups, goalHrs: st.goalHrs, profile: { name: st.profile.name } },
           updated_at: new Date().toISOString()
         }, { onConflict: 'user_id' });
@@ -836,11 +938,11 @@
 
     async function pullFromCloud() {
       const st = loadState();
-      const { sbUrl, sbKey, sbUserId } = st.profile || {};
-      if (!sbUrl || !sbKey || !sbUserId) return showStatus('Set Supabase credentials in Profile first.', true);
+      const client = getSupabaseClient();
+      const uid = getEffectiveUserId();
+      if (!client || !uid) return showStatus('Set Supabase credentials and Sign In (or User ID) in Profile first.', true);
       try {
-        const client = window.supabase.createClient(sbUrl, sbKey);
-        const { data, error } = await client.from('user_progress').select('data').eq('user_id', sbUserId).maybeSingle();
+        const { data, error } = await client.from('user_progress').select('data').eq('user_id', uid).maybeSingle();
         if (error) return showStatus(`Pull failed: ${error.message}`, true);
         if (!data?.data) return showStatus('No cloud data found.');
         st.logs = Array.isArray(data.data.logs) ? data.data.logs : st.logs;
@@ -862,6 +964,7 @@
 
     document.getElementById('logDate').value = todayISO();
     renderAll();
+    initAuth();
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
