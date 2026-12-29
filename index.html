@@ -1,7 +1,15 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
-  <meta charset="UTF-8" />
+  <script>
+window.addEventListener('error', (e) => {
+  alert('JS Error: ' + e.message + ' (Line: ' + e.lineno + ')');
+});
+window.addEventListener('unhandledrejection', (e) => {
+  alert('Promise Error: ' + (e.reason?.message || e.reason));
+});
+</script>
+ <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PMC Study Time Analyzer — Groups & Progress</title>
   <link rel="manifest" href="./manifest.json" />
