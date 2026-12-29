@@ -31,10 +31,11 @@
       background: var(--bg);
       color: var(--text);
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      padding-bottom: 84px;
+      padding-bottom: 88px;
     }
 
     .wrap { max-width: 980px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
+    .tab-pane { display: grid; gap: 14px; }
     .card {
       background: var(--card);
       border: 1px solid var(--line);
@@ -43,12 +44,12 @@
       display: grid;
       gap: 12px;
     }
-    .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
     .hidden { display: none !important; }
     .muted { color: var(--muted); font-size: 0.9rem; }
 
-    h1, h2, h3 { margin: 0; }
+    h1, h2 { margin: 0; }
     h1 { font-size: 1.25rem; }
     h2 { font-size: 1.05rem; }
 
@@ -78,9 +79,10 @@
       border-color: rgba(239, 68, 68, 0.45);
     }
 
+    .bar-wrap { position: relative; width: 100%; height: 280px; }
     .donut-wrap {
       position: relative;
-      max-width: 310px;
+      max-width: 300px;
       width: 100%;
       margin: 0 auto;
       aspect-ratio: 1 / 1;
@@ -100,7 +102,8 @@
       margin-right: 8px;
     }
 
-    table { width: 100%; border-collapse: collapse; min-width: 480px; }
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; min-width: 500px; }
     th, td {
       text-align: left;
       padding: 9px 8px;
@@ -110,10 +113,20 @@
     }
     th { color: var(--muted); font-size: 0.78rem; letter-spacing: 0.04em; }
 
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: grid;
+      place-items: center;
+      padding: 14px;
+      z-index: 60;
+    }
+
     .nav {
       position: fixed;
       left: 0; right: 0; bottom: 0;
-      background: rgba(7, 12, 24, 0.95);
+      background: rgba(7, 12, 24, 0.96);
       border-top: 1px solid var(--line);
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -124,7 +137,7 @@
     .nav button.active { background: var(--accent); border-color: transparent; }
 
     @media print {
-      .no-print, .nav { display: none !important; }
+      .no-print, .nav, .modal-backdrop { display: none !important; }
       body { background: #fff; color: #000; padding: 0; }
       .card { border: 1px solid #ccc; background: #fff; color: #000; }
     }
@@ -147,7 +160,7 @@
     </div>
 
     <!-- TAB 1: ANALYZER -->
-    <section id="tab-analyzer" class="grid" style="display:grid;gap:14px;">
+    <section id="tab-analyzer" class="tab-pane">
       <div class="card no-print">
         <h2>Log Study Session</h2>
         <div class="row">
@@ -166,8 +179,10 @@
       </div>
 
       <div class="card">
-        <h2>Daily Study Hours (Stacked)</h2>
-        <canvas id="barChart" height="220"></canvas>
+        <h2>Daily Study Hours (Grouped)</h2>
+        <div class="bar-wrap">
+          <canvas id="barChart"></canvas>
+        </div>
       </div>
 
       <div class="card">
@@ -193,7 +208,7 @@
 
       <div class="card">
         <h2>Study Logs (Selected Month)</h2>
-        <div class="between no-print" style="gap:8px;flex-wrap:wrap;">
+        <div class="between no-print">
           <button id="downloadPdfBtn" type="button">Download PDF</button>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             <input id="clearDayInput" type="date" style="padding:7px 9px;font-size:0.85rem;" />
@@ -201,7 +216,7 @@
           </div>
         </div>
 
-        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+        <div class="table-wrap">
           <table>
             <thead>
               <tr>
@@ -219,7 +234,7 @@
     </section>
 
     <!-- TAB 2: GROUPS -->
-    <section id="tab-groups" class="hidden" style="display:grid;gap:14px;">
+    <section id="tab-groups" class="tab-pane hidden">
       <div class="card">
         <h2>Study Groups</h2>
         <div class="row">
@@ -231,7 +246,7 @@
     </section>
 
     <!-- TAB 3: PROFILE & CLOUD SYNC -->
-    <section id="tab-profile" class="hidden" style="display:grid;gap:14px;">
+    <section id="tab-profile" class="tab-pane hidden">
       <div class="card">
         <h2>Profile & Supabase Config</h2>
         <div class="row">
@@ -240,6 +255,10 @@
           <input id="sbKey" type="password" placeholder="Supabase Anon Key" />
           <input id="sbUserId" type="text" placeholder="User ID / Email key" />
         </div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:0.92rem;">
+          <input id="autoSyncToggle" type="checkbox" />
+          Auto-sync after Add / Edit / Delete
+        </label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="saveProfileBtn" class="btn-ok" type="button">Save Settings</button>
           <button id="pullCloudBtn" type="button">Pull Cloud Data</button>
@@ -249,7 +268,7 @@
   </div>
 
   <!-- EDIT LOG MODAL -->
-  <div id="editLogModal" class="hidden no-print" style="position:fixed;inset:0;background:rgba(2,6,23,0.78);display:grid;place-items:center;padding:14px;z-index:60;">
+  <div id="editLogModal" class="modal-backdrop hidden no-print">
     <div class="card" style="width:100%;max-width:460px;">
       <div class="between">
         <h2>Edit Study Log</h2>
@@ -296,16 +315,21 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         try {
-          const parsed = JSON.parse(raw);
+          const p = JSON.parse(raw);
           return {
-            logs: Array.isArray(parsed.logs) ? parsed.logs : [],
-            groups: Array.isArray(parsed.groups) ? parsed.groups : [],
-            profile: parsed.profile || { name: '', sbUrl: '', sbKey: '', sbUserId: '' },
-            lastSync: parsed.lastSync || ''
+            logs: Array.isArray(p.logs) ? p.logs : [],
+            groups: Array.isArray(p.groups) ? p.groups : [],
+            profile: p.profile || { name: '', sbUrl: '', sbKey: '', sbUserId: '', autoSync: false },
+            lastSync: p.lastSync || ''
           };
         } catch (_) {}
       }
-      return { logs: [], groups: [], profile: { name: '', sbUrl: '', sbKey: '', sbUserId: '' }, lastSync: '' };
+      return {
+        logs: [],
+        groups: [],
+        profile: { name: '', sbUrl: '', sbKey: '', sbUserId: '', autoSync: false },
+        lastSync: ''
+      };
     }
 
     function saveState(st) {
@@ -353,7 +377,7 @@
 
     function renderCharts(ym, monthLogs) {
       const days = daysInMonth(ym);
-      const labels = Array.from({ length: days }, (_, i) => (i + 1) % 2 === 1 ? String(i + 1) : '');
+      const labels = Array.from({ length: days }, (_, i) => ((i + 1) % 2 === 1 ? String(i + 1) : ''));
       const phy = Array(days).fill(0);
       const mat = Array(days).fill(0);
       const che = Array(days).fill(0);
@@ -367,24 +391,36 @@
         else if (l.subject === 'chemistry') che[day - 1] += hrs;
       }
 
+      const maxVal = Math.max(2, ...phy, ...mat, ...che);
+      const suggestedMax = Math.ceil(maxVal * 2) / 2;
+
       if (barChart) barChart.destroy();
       barChart = new Chart(document.getElementById('barChart'), {
         type: 'bar',
         data: {
           labels,
           datasets: [
-            { label: 'Physics', data: phy, backgroundColor: '#3b82f6', stack: 's' },
-            { label: 'Maths', data: mat, backgroundColor: '#10b981', stack: 's' },
-            { label: 'Chemistry', data: che, backgroundColor: '#f59e0b', stack: 's' }
+            { label: 'Physics', data: phy, backgroundColor: '#3b82f6', borderRadius: 5, borderSkipped: false, maxBarThickness: 12 },
+            { label: 'Maths', data: mat, backgroundColor: '#10b981', borderRadius: 5, borderSkipped: false, maxBarThickness: 12 },
+            { label: 'Chemistry', data: che, backgroundColor: '#f59e0b', borderRadius: 5, borderSkipped: false, maxBarThickness: 12 }
           ]
         },
         options: {
           responsive: true,
+          maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { labels: { color: '#e8eefc' } } },
+          plugins: {
+            legend: { labels: { color: '#e8eefc', usePointStyle: true, pointStyle: 'circle' } },
+            tooltip: {
+              callbacks: {
+                title: (items) => `${ym}-${String((items[0]?.dataIndex ?? 0) + 1).padStart(2, '0')}`,
+                label: (ctx) => ` ${ctx.dataset.label}: ${fmtDur(Math.round(Number(ctx.parsed.y || 0) * 60))}`
+              }
+            }
+          },
           scales: {
-            x: { stacked: true, ticks: { color: '#94a3b8', autoSkip: false }, grid: { display: false } },
-            y: { stacked: true, ticks: { color: '#94a3b8', stepSize: 0.5 }, grid: { color: 'rgba(255,255,255,0.08)' } }
+            x: { ticks: { color: '#94a3b8', autoSkip: false }, grid: { display: false } },
+            y: { beginAtZero: true, suggestedMax, ticks: { color: '#94a3b8', stepSize: 0.5 }, grid: { color: 'rgba(255,255,255,0.08)' } }
           }
         }
       });
@@ -412,6 +448,7 @@
         },
         options: {
           responsive: true,
+          maintainAspectRatio: false,
           cutout: '74%',
           plugins: { legend: { display: false } }
         }
@@ -452,10 +489,17 @@
       document.getElementById('sbUrl').value = st.profile.sbUrl || '';
       document.getElementById('sbKey').value = st.profile.sbKey || '';
       document.getElementById('sbUserId').value = st.profile.sbUserId || '';
+      document.getElementById('autoSyncToggle').checked = Boolean(st.profile.autoSync);
 
       document.getElementById('syncMeta').textContent = st.lastSync
         ? `Last synced: ${st.lastSync}`
         : 'Local storage ready';
+    }
+
+    async function maybeAutoSync(reason) {
+      const st = ensureState();
+      if (!st.profile.autoSync) return;
+      await syncToCloud(reason);
     }
 
     function closeEditModal() {
@@ -463,7 +507,6 @@
       document.getElementById('editLogId').value = '';
     }
 
-    // Tabs
     document.querySelectorAll('.nav button').forEach((btn) => {
       btn.addEventListener('click', () => {
         const tab = btn.dataset.tab;
@@ -471,11 +514,11 @@
         document.getElementById('tab-analyzer').classList.toggle('hidden', tab !== 'analyzer');
         document.getElementById('tab-groups').classList.toggle('hidden', tab !== 'groups');
         document.getElementById('tab-profile').classList.toggle('hidden', tab !== 'profile');
+        if (tab === 'analyzer') renderAll();
       });
     });
 
-    // Add log
-    document.getElementById('addLogBtn').addEventListener('click', () => {
+    document.getElementById('addLogBtn').addEventListener('click', async () => {
       const date = document.getElementById('logDate').value;
       const subject = document.getElementById('logSub').value;
       const mins = Number(document.getElementById('logMins').value || 0);
@@ -490,10 +533,10 @@
       document.getElementById('logTopic').value = '';
       renderAll();
       showStatus('Study log added.');
+      await maybeAutoSync('Added log');
     });
 
-    // Row edit & delete
-    document.getElementById('logsBody').addEventListener('click', (e) => {
+    document.getElementById('logsBody').addEventListener('click', async (e) => {
       const editBtn = e.target.closest('[data-edit-log]');
       if (editBtn) {
         const id = String(editBtn.dataset.editLog);
@@ -518,11 +561,11 @@
         saveState(st);
         renderAll();
         showStatus('Study log deleted.');
+        await maybeAutoSync('Deleted log');
       }
     });
 
-    // Clear ONLY one day
-    document.getElementById('clearDayBtn').addEventListener('click', () => {
+    document.getElementById('clearDayBtn').addEventListener('click', async () => {
       const day = document.getElementById('clearDayInput').value;
       if (!day) return showStatus('Select a date first.', true);
       if (!confirm(`Delete all study logs for ${day}?`)) return;
@@ -536,10 +579,10 @@
       saveState(st);
       renderAll();
       showStatus(`Deleted ${removed} log(s) for ${day}.`);
+      await maybeAutoSync(`Cleared ${day}`);
     });
 
-    // Save edited log
-    document.getElementById('saveEditLogBtn').addEventListener('click', () => {
+    document.getElementById('saveEditLogBtn').addEventListener('click', async () => {
       const id = String(document.getElementById('editLogId').value);
       const date = document.getElementById('editLogDate').value;
       const subject = document.getElementById('editLogSub').value;
@@ -557,16 +600,15 @@
       closeEditModal();
       renderAll();
       showStatus(`Updated log (${date}).`);
+      await maybeAutoSync('Edited log');
     });
 
     document.getElementById('closeEditLogBtn').addEventListener('click', closeEditModal);
     document.getElementById('cancelEditLogBtn').addEventListener('click', closeEditModal);
 
-    // Month change & PDF
     document.getElementById('monthSelect').addEventListener('change', renderAll);
     document.getElementById('downloadPdfBtn').addEventListener('click', () => window.print());
 
-    // Groups
     document.getElementById('createGroupBtn').addEventListener('click', () => {
       const name = document.getElementById('groupNameInput').value.trim();
       if (!name) return;
@@ -578,39 +620,42 @@
       showStatus('Group saved.');
     });
 
-    // Profile & Supabase sync
     document.getElementById('saveProfileBtn').addEventListener('click', () => {
       const st = ensureState();
       st.profile = {
         name: document.getElementById('profileName').value.trim(),
         sbUrl: document.getElementById('sbUrl').value.trim(),
         sbKey: document.getElementById('sbKey').value.trim(),
-        sbUserId: document.getElementById('sbUserId').value.trim()
+        sbUserId: document.getElementById('sbUserId').value.trim(),
+        autoSync: document.getElementById('autoSyncToggle').checked
       };
       saveState(st);
       renderAll();
       showStatus('Profile settings saved.');
     });
 
-    async function syncToCloud() {
+    async function syncToCloud(note = 'Manual sync') {
       const st = ensureState();
       const { sbUrl, sbKey, sbUserId } = st.profile;
       if (!sbUrl || !sbKey || !sbUserId) return showStatus('Set Supabase URL, Key, and User ID in Profile first.', true);
 
-      const client = window.supabase.createClient(sbUrl, sbKey);
-      const payload = {
-        user_id: sbUserId,
-        data: { logs: st.logs, groups: st.groups, profile: { name: st.profile.name } },
-        updated_at: new Date().toISOString()
-      };
+      try {
+        const client = window.supabase.createClient(sbUrl, sbKey);
+        const payload = {
+          user_id: sbUserId,
+          data: { logs: st.logs, groups: st.groups, profile: { name: st.profile.name } },
+          updated_at: new Date().toISOString()
+        };
+        const { error } = await client.from('user_progress').upsert(payload, { onConflict: 'user_id' });
+        if (error) return showStatus(`Sync failed: ${error.message}`, true);
 
-      const { error } = await client.from('user_progress').upsert(payload, { onConflict: 'user_id' });
-      if (error) return showStatus(`Sync failed: ${error.message}`, true);
-
-      st.lastSync = new Date().toLocaleString();
-      saveState(st);
-      renderAll();
-      showStatus('Synced to Supabase.');
+        st.lastSync = new Date().toLocaleString();
+        saveState(st);
+        renderAll();
+        showStatus(`Synced to Supabase (${note}).`);
+      } catch (err) {
+        showStatus(`Sync error: ${err.message || err}`, true);
+      }
     }
 
     async function pullFromCloud() {
@@ -618,24 +663,27 @@
       const { sbUrl, sbKey, sbUserId } = st.profile;
       if (!sbUrl || !sbKey || !sbUserId) return showStatus('Set Supabase URL, Key, and User ID in Profile first.', true);
 
-      const client = window.supabase.createClient(sbUrl, sbKey);
-      const { data, error } = await client.from('user_progress').select('data').eq('user_id', sbUserId).maybeSingle();
-      if (error) return showStatus(`Pull failed: ${error.message}`, true);
-      if (!data?.data) return showStatus('No cloud record found.');
+      try {
+        const client = window.supabase.createClient(sbUrl, sbKey);
+        const { data, error } = await client.from('user_progress').select('data').eq('user_id', sbUserId).maybeSingle();
+        if (error) return showStatus(`Pull failed: ${error.message}`, true);
+        if (!data?.data) return showStatus('No cloud record found.');
 
-      st.logs = Array.isArray(data.data.logs) ? data.data.logs : st.logs;
-      st.groups = Array.isArray(data.data.groups) ? data.data.groups : st.groups;
-      if (data.data.profile?.name) st.profile.name = data.data.profile.name;
-      st.lastSync = new Date().toLocaleString();
-      saveState(st);
-      renderAll();
-      showStatus('Pulled cloud data.');
+        st.logs = Array.isArray(data.data.logs) ? data.data.logs : st.logs;
+        st.groups = Array.isArray(data.data.groups) ? data.data.groups : st.groups;
+        if (data.data.profile?.name) st.profile.name = data.data.profile.name;
+        st.lastSync = new Date().toLocaleString();
+        saveState(st);
+        renderAll();
+        showStatus('Pulled cloud data.');
+      } catch (err) {
+        showStatus(`Pull error: ${err.message || err}`, true);
+      }
     }
 
-    document.getElementById('syncBtn').addEventListener('click', syncToCloud);
+    document.getElementById('syncBtn').addEventListener('click', () => syncToCloud('Manual sync'));
     document.getElementById('pullCloudBtn').addEventListener('click', pullFromCloud);
 
-    // Init
     document.getElementById('logDate').value = todayISO();
     renderAll();
 
