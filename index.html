@@ -166,7 +166,7 @@
 
   <script>
     const SUPABASE_URL = 'https://ubfyjizxsqmfpkjerkmr.supabase.co';
-    const SUPABASE_ANON_KEY = 'PASTE_SUPABASE_ANON_PUBLIC_KEY_HERE';
+    const SUPABASE_ANON_KEY = 'sb_publishable_eCFGwXBKdg5NXaSf4h5ccA_ZH6LGOne';
 
     const statusBox = document.getElementById('statusBox');
     function showStatus(msg, isErr = false) {
@@ -220,10 +220,6 @@
 
     function ensureClient() {
       if (!sb) { showStatus('Supabase client not ready.', true); return false; }
-      if (!SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.includes('PASTE_')) {
-        showStatus('Replace PASTE_SUPABASE_ANON_PUBLIC_KEY_HERE with your Supabase anon key.', true);
-        return false;
-      }
       return true;
     }
 
