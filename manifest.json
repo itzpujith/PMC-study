@@ -1,0 +1,18 @@
+{
+  "name": "PMC Study Time Analyzer",
+  "short_name": "PMC Study",
+  "description": "Track Physics, Maths & Chemistry study hours, daily 5m meditation, charts, and PDF reports.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
