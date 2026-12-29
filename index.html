@@ -45,6 +45,9 @@
     .tab-pane { display: grid; gap: 14px; }
     .hidden { display: none !important; }
 
+    /* Strict tab separation: shared status bar only if needed, header strictly Analyzer-only */
+    body:not(.tab-analyzer) .analyzer-only { display: none !important; }
+
     .card {
       background: var(--card);
       border: 1px solid var(--line);
@@ -113,6 +116,14 @@
     }
     .status.err { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.5); }
 
+    details.adv {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 12px;
+      background: rgba(18, 28, 51, 0.55);
+    }
+    details.adv summary { cursor: pointer; font-weight: 600; color: var(--muted); font-size: 0.9rem; }
+
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
       display: grid; place-items: center; padding: 14px; z-index: 60;
@@ -134,9 +145,10 @@
     }
   </style>
 </head>
-<body>
+<body class="tab-analyzer">
   <div class="wrap">
-    <div class="card">
+    <!-- ANALYZER-ONLY HEADER -->
+    <div class="card analyzer-only">
       <div class="between">
         <div>
           <h1>PMC Study Analyzer</h1>
@@ -166,8 +178,9 @@
           <button id="syncBtn" class="btn-accent" type="button">☁️ Sync</button>
         </div>
       </div>
-      <div id="statusBar" class="status hidden"></div>
     </div>
+
+    <div id="statusBar" class="status hidden no-print"></div>
 
     <!-- TAB 1: ANALYZER -->
     <section id="tab-analyzer" class="tab-pane">
@@ -296,10 +309,13 @@
       </div>
     </section>
 
-    <!-- TAB 2: GROUPS -->
+    <!-- TAB 2: GROUPS (Strictly separate) -->
     <section id="tab-groups" class="tab-pane hidden">
       <div class="card">
-        <h2>Study Groups</h2>
+        <div class="between">
+          <h2>Study Groups</h2>
+          <span class="muted">Community</span>
+        </div>
         <div class="row">
           <input id="groupNameInput" type="text" placeholder="Group name (e.g., 2027 AL PMC)" />
           <button id="createGroupBtn" class="btn-accent" type="button">Create Group</button>
@@ -308,34 +324,48 @@
       </div>
     </section>
 
-    <!-- TAB 3: PROFILE -->
+    <!-- TAB 3: PROFILE (Strictly separate + Easy Auth) -->
     <section id="tab-profile" class="tab-pane hidden">
       <div class="card">
-        <h2>Profile, Account & Cloud Sync</h2>
-        <div id="authStatus" class="muted">Not signed in.</div>
+        <div class="between">
+          <h2>Account</h2>
+          <span id="authBadge" class="muted">Signed out</span>
+        </div>
+        <div id="authStatus" class="muted">Sign in with your email and password to sync across devices.</div>
+
+        <div class="row">
+          <input id="authEmail" type="email" autocomplete="email" placeholder="Email" />
+          <input id="authPassword" type="password" autocomplete="current-password" placeholder="Password (min 6 chars)" />
+        </div>
+        <div class="row">
+          <button id="signInBtn" class="btn-ok" type="button">Sign In</button>
+          <button id="signUpBtn" class="btn-accent" type="button">Sign Up</button>
+          <button id="signOutBtn" class="btn-danger" type="button">Sign Out</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Profile & Cloud Sync</h2>
         <div class="row">
           <input id="profileName" type="text" placeholder="Display Name" />
-          <input id="sbUrl" type="text" placeholder="Supabase Project URL" />
-          <input id="sbKey" type="password" placeholder="Supabase Anon Key" />
-          <input id="sbUserId" type="text" placeholder="User ID / Email (fallback)" />
-        </div>
-        <div class="row">
-          <input id="authEmail" type="email" placeholder="Account Email" />
-          <input id="authPassword" type="password" placeholder="Password (min 6 chars)" />
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="signUpBtn" class="btn-accent" type="button">Sign Up</button>
-          <button id="signInBtn" class="btn-ok" type="button">Sign In</button>
-          <button id="signOutBtn" class="btn-danger" type="button">Sign Out</button>
+          <input id="sbUserId" type="text" placeholder="Fallback User ID (optional)" />
         </div>
         <label style="display:flex;gap:8px;align-items:center;">
           <input id="autoSyncToggle" type="checkbox" />
-          Auto-sync to Supabase after changes
+          Auto-sync after changes
         </label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="row">
           <button id="saveProfileBtn" type="button">Save Profile</button>
-          <button id="pullCloudBtn" type="button">Pull Cloud Data</button>
+          <button id="pullCloudBtn" class="btn-accent" type="button">Pull Cloud Data</button>
         </div>
+
+        <details class="adv">
+          <summary>Advanced Supabase URL / Key (only if not set in code)</summary>
+          <div class="row" style="margin-top:10px;">
+            <input id="sbUrl" type="text" placeholder="Supabase Project URL" />
+            <input id="sbKey" type="password" placeholder="Supabase Anon Key" />
+          </div>
+        </details>
       </div>
     </section>
   </div>
@@ -374,7 +404,12 @@
   </nav>
 
   <script>
-    const STORAGE_KEY = 'pmc_study_analyzer_v2';
+    const STORAGE_KEY = 'pmc_study_analyzer_v3';
+
+    // Put your Supabase project URL and anon key here once so users never need to type them
+    const DEFAULT_SB_URL = '';
+    const DEFAULT_SB_KEY = '';
+
     let quickSub = 'physics';
     let swSub = 'physics';
     let swSecs = 0;
@@ -414,7 +449,7 @@
     function showStatus(msg, isErr = false) {
       const el = document.getElementById('statusBar');
       el.textContent = msg;
-      el.className = isErr ? 'status err' : 'status';
+      el.className = isErr ? 'status err no-print' : 'status no-print';
       el.classList.remove('hidden');
     }
 
@@ -436,7 +471,9 @@
     }
 
     function getSupabaseClient() {
-      const { sbUrl, sbKey } = loadState().profile || {};
+      const prof = loadState().profile || {};
+      const sbUrl = (prof.sbUrl || DEFAULT_SB_URL || '').trim();
+      const sbKey = (prof.sbKey || DEFAULT_SB_KEY || '').trim();
       if (!sbUrl || !sbKey || !window.supabase) return null;
       const key = `${sbUrl}::${sbKey}`;
       if (!sbClient || sbClientKey !== key) {
@@ -452,19 +489,28 @@
     }
 
     function renderAuthStatus() {
-      const el = document.getElementById('authStatus');
-      if (!el) return;
+      const badge = document.getElementById('authBadge');
+      const status = document.getElementById('authStatus');
+      if (!badge || !status) return;
+
       if (authSession?.user) {
-        el.textContent = `Signed in: ${authSession.user.email} (${authSession.user.id.slice(0, 8)}...)`;
+        badge.textContent = 'Signed in';
+        badge.style.color = '#4ade80';
+        status.textContent = authSession.user.email;
       } else {
+        badge.textContent = 'Signed out';
+        badge.style.color = '';
         const fallback = (loadState().profile?.sbUserId || '').trim();
-        el.textContent = fallback ? `Not signed in — using ID: ${fallback}` : 'Not signed in.';
+        status.textContent = fallback
+          ? `Using fallback ID: ${fallback}`
+          : 'Sign in with your email and password to sync across devices.';
       }
     }
 
     async function initAuth() {
       const client = getSupabaseClient();
-      if (!client) return renderAuthStatus();
+      renderAuthStatus();
+      if (!client) return;
       try {
         const { data } = await client.auth.getSession();
         authSession = data?.session || null;
@@ -679,10 +725,12 @@
       maybeAutoSync('Added session');
     }
 
-    // Tabs
+    // Tabs (strictly separated)
     document.querySelectorAll('.nav button').forEach((btn) => {
       btn.addEventListener('click', () => {
         const t = btn.dataset.tab;
+        document.body.classList.remove('tab-analyzer', 'tab-groups', 'tab-profile');
+        document.body.classList.add(`tab-${t}`);
         document.querySelectorAll('.nav button').forEach((b) => b.classList.toggle('active', b === btn));
         document.getElementById('tab-analyzer').classList.toggle('hidden', t !== 'analyzer');
         document.getElementById('tab-groups').classList.toggle('hidden', t !== 'groups');
@@ -869,13 +917,13 @@
       showStatus('Profile saved.');
     });
 
-    // Auth actions
+    // Auth actions (email + password only)
     document.getElementById('signUpBtn').addEventListener('click', async () => {
       const client = getSupabaseClient();
       const email = document.getElementById('authEmail').value.trim();
       const password = document.getElementById('authPassword').value;
-      if (!client) return showStatus('Save Supabase URL & Anon Key first.', true);
-      if (!email || password.length < 6) return showStatus('Enter email and 6+ char password.', true);
+      if (!client) return showStatus('Set DEFAULT_SB_URL and DEFAULT_SB_KEY in code (or Advanced).', true);
+      if (!email || password.length < 6) return showStatus('Enter email and a 6+ character password.', true);
       try {
         const { data, error } = await client.auth.signUp({ email, password });
         if (error) return showStatus(`Sign up failed: ${error.message}`, true);
@@ -891,7 +939,7 @@
       const client = getSupabaseClient();
       const email = document.getElementById('authEmail').value.trim();
       const password = document.getElementById('authPassword').value;
-      if (!client) return showStatus('Save Supabase URL & Anon Key first.', true);
+      if (!client) return showStatus('Set DEFAULT_SB_URL and DEFAULT_SB_KEY in code (or Advanced).', true);
       if (!email || !password) return showStatus('Enter email and password.', true);
       try {
         const { data, error } = await client.auth.signInWithPassword({ email, password });
@@ -919,7 +967,7 @@
       const st = loadState();
       const client = getSupabaseClient();
       const uid = getEffectiveUserId();
-      if (!client || !uid) return showStatus('Set Supabase credentials and Sign In (or User ID) in Profile first.', true);
+      if (!client || !uid) return showStatus('Sign in first (or set Supabase config).', true);
       try {
         const { error } = await client.from('user_progress').upsert({
           user_id: uid,
@@ -940,7 +988,7 @@
       const st = loadState();
       const client = getSupabaseClient();
       const uid = getEffectiveUserId();
-      if (!client || !uid) return showStatus('Set Supabase credentials and Sign In (or User ID) in Profile first.', true);
+      if (!client || !uid) return showStatus('Sign in first (or set Supabase config).', true);
       try {
         const { data, error } = await client.from('user_progress').select('data').eq('user_id', uid).maybeSingle();
         if (error) return showStatus(`Pull failed: ${error.message}`, true);
