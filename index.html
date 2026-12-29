@@ -2,763 +2,646 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PMC Study Analyzer</title>
-  <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#070c18" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon-512.png" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #070c18;
       --card: #0f172a;
-      --card-2: #16213b;
+      --card-2: #111c36;
       --text: #e8eefc;
       --muted: #94a3b8;
-      --line: rgba(255, 255, 255, 0.11);
-      --phy: #3b82f6;
-      --math: #10b981;
-      --chem: #f59e0b;
+      --line: rgba(255, 255, 255, 0.12);
       --accent: #6366f1;
+      --physics: #3b82f6;
+      --maths: #10b981;
+      --chem: #f59e0b;
+      --danger: #ef4444;
+      --ok: #22c55e;
     }
-    body.light {
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --card-2: #f8fafc;
-      --text: #0f172a;
-      --muted: #475569;
-      --line: rgba(15, 23, 42, 0.12);
-    }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 14px 14px 86px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding-bottom: 84px;
     }
-    .wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 14px; }
+
+    .wrap { max-width: 980px; margin: 0 auto; padding: 14px; display: grid; gap: 14px; }
     .card {
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 16px;
-      padding: 16px;
+      padding: 14px;
       display: grid;
       gap: 12px;
     }
-    .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-    h1 { margin: 0; font-size: 1.45rem; }
-    h2 { margin: 0; font-size: 1.08rem; }
-    .muted { color: var(--muted); font-size: 0.88rem; }
-    .pill {
-      background: var(--card-2);
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 5px 11px;
-      font-size: 0.82rem;
-      color: var(--muted);
-    }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .hidden { display: none !important; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+
+    h1, h2, h3 { margin: 0; }
+    h1 { font-size: 1.25rem; }
+    h2 { font-size: 1.05rem; }
+
     input, select, button {
-      border-radius: 10px;
-      border: 1px solid var(--line);
       background: var(--card-2);
       color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
       padding: 10px 12px;
-      font-size: 0.92rem;
+      font-size: 0.95rem;
     }
-    input, select { flex: 1; min-width: 120px; }
     button { cursor: pointer; font-weight: 600; }
-    .btn-primary { background: var(--accent); border-color: transparent; color: #fff; }
-    .btn-ok { background: var(--math); border-color: transparent; color: #052e16; }
-    .btn-danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
-    .sub-pill.active { outline: 2px solid var(--accent); background: rgba(99, 102, 241, 0.22); }
-    .day-btn { padding: 8px 4px; display: grid; justify-items: center; gap: 2px; font-size: 0.82rem; }
-    .day-btn.done { background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.65); color: #fde68a; }
-    .big-stat { font-size: 1.8rem; font-weight: 800; line-height: 1.1; }
-    .timer { font-size: 2.2rem; font-weight: 800; text-align: center; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
-    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
-    .dot-p { background: var(--phy); }
-    .dot-m { background: var(--math); }
-    .dot-c { background: var(--chem); }
-    .bar-wrap { height: 8px; border-radius: 999px; background: var(--card-2); overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--phy); transition: width 0.25s ease; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-    th, td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
-    th { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; }
-    .status { padding: 10px 12px; border-radius: 10px; font-size: 0.88rem; }
-    .status.ok { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.45); }
-    .status.err { background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.45); }
-    .hidden { display: none !important; }
+    button:hover { filter: brightness(1.08); }
+    .btn-accent { background: var(--accent); border-color: transparent; }
+    .btn-ok { background: var(--ok); color: #052e16; border-color: transparent; }
+    .btn-danger { background: var(--danger); border-color: transparent; }
 
-    .nav-bar {
+    .status {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(99, 102, 241, 0.16);
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      font-size: 0.9rem;
+    }
+    .status.err {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .donut-wrap {
+      position: relative;
+      max-width: 310px;
+      width: 100%;
+      margin: 0 auto;
+      aspect-ratio: 1 / 1;
+    }
+    .legend-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 2px;
+      font-size: 0.95rem;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      margin-right: 8px;
+    }
+
+    table { width: 100%; border-collapse: collapse; min-width: 480px; }
+    th, td {
+      text-align: left;
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.9rem;
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-size: 0.78rem; letter-spacing: 0.04em; }
+
+    .nav {
       position: fixed;
       left: 0; right: 0; bottom: 0;
-      background: var(--card);
+      background: rgba(7, 12, 24, 0.95);
       border-top: 1px solid var(--line);
-      padding: 8px 12px;
-      z-index: 40;
-    }
-    .nav-inner {
-      max-width: 760px;
-      margin: 0 auto;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      gap: 6px;
+      padding: 8px 10px;
+      z-index: 40;
     }
-    .nav-btn { padding: 10px; text-align: center; }
-    .nav-btn.active { background: var(--accent); border-color: transparent; color: #fff; }
+    .nav button.active { background: var(--accent); border-color: transparent; }
 
     @media print {
-      .nav-bar, .no-print { display: none !important; }
+      .no-print, .nav { display: none !important; }
       body { background: #fff; color: #000; padding: 0; }
-      .card { border: 1px solid #cbd5e1; break-inside: avoid; }
+      .card { border: 1px solid #ccc; background: #fff; color: #000; }
     }
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
   <div class="wrap">
-    <!-- Top Header -->
     <div class="card">
       <div class="between">
         <div>
-          <h1 id="pageTitle">Personal Analyzer</h1>
-          <div id="todayLabel" class="muted"></div>
+          <h1>PMC Study Analyzer</h1>
+          <div id="syncMeta" class="muted">Local storage ready</div>
         </div>
-        <div class="row no-print">
+        <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
           <select id="monthSelect"></select>
-          <button id="syncBtn" class="btn-ok" type="button">☁️ Sync</button>
+          <button id="syncBtn" class="btn-accent" type="button">☁️ Sync</button>
         </div>
       </div>
-      <div id="statusBox" class="status hidden no-print"></div>
+      <div id="statusBar" class="status hidden"></div>
     </div>
 
-    <!-- VIEW 1: PERSONAL ANALYZER -->
-    <div id="view-analyzer" class="wrap" style="gap:14px;">
-      <div class="card">
-        <div class="between">
-          <h2>🙏 Daily 5-Minute Meditate Mark</h2>
-          <span id="medBadge" class="pill">0/31 days (0m)</span>
-        </div>
-        <div id="medGrid" class="cal-grid"></div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <div class="muted">DAILY TOTAL WORK TIME</div>
-          <div id="dailyTotalText" class="big-stat">0m</div>
-          <div class="bar-wrap"><div id="dailyGoalBar" class="bar-fill" style="width:0%"></div></div>
-          <div id="dailyGoalSub" class="muted">0% of goal</div>
-        </div>
-        <div class="card">
-          <div class="muted">MONTHLY TOTAL TIME</div>
-          <div id="monthTotalText" class="big-stat">0h 0m</div>
-          <div id="monthAvgText" class="muted">Avg: 0m / active day</div>
-          <div id="topFocusText" class="muted">Top focus: -</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="muted">TODAY BY SUBJECT</div>
-        <div class="between"><span><span class="dot dot-p"></span>Physics</span><strong id="todayPhy">0m</strong></div>
-        <div class="between"><span><span class="dot dot-m"></span>Maths</span><strong id="todayMath">0m</strong></div>
-        <div class="between"><span><span class="dot dot-c"></span>Chemistry</span><strong id="todayChem">0m</strong></div>
-      </div>
-
+    <!-- TAB 1: ANALYZER -->
+    <section id="tab-analyzer" class="grid" style="display:grid;gap:14px;">
       <div class="card no-print">
-        <div class="between">
-          <h2>LIVE STUDY STOPWATCH</h2>
-          <span id="swActiveBadge" class="pill">Physics</span>
-        </div>
-        <div id="swDisplay" class="timer">00:00:00</div>
+        <h2>Log Study Session</h2>
         <div class="row">
-          <button class="sub-pill active" data-sw-sub="physics" type="button">Physics</button>
-          <button class="sub-pill" data-sw-sub="maths" type="button">Maths</button>
-          <button class="sub-pill" data-sw-sub="chemistry" type="button">Chemistry</button>
-        </div>
-        <input id="swTopicInput" type="text" placeholder="Topic note (optional)" />
-        <div class="row">
-          <button id="swStartBtn" class="btn-primary" type="button">Start</button>
-          <button id="swPauseBtn" type="button">Pause</button>
-          <button id="swSaveBtn" class="btn-ok" type="button">Save Log</button>
-        </div>
-      </div>
-
-      <div class="card no-print">
-        <h2>QUICK MANUAL LOG</h2>
-        <div class="row">
-          <button class="sub-pill active" data-man-sub="physics" type="button">Physics</button>
-          <button class="sub-pill" data-man-sub="maths" type="button">Maths</button>
-          <button class="sub-pill" data-man-sub="chemistry" type="button">Chemistry</button>
-        </div>
-        <div class="row">
-          <input id="manMinsInput" type="number" min="1" value="60" placeholder="Minutes" />
-          <input id="manDateInput" type="date" />
-        </div>
-        <input id="manTopicInput" type="text" placeholder="Topic / Notes (optional)" />
-        <button id="manSaveBtn" class="btn-ok" type="button">+ Log Study Session</button>
-      </div>
-
-      <div class="card">
-        <h2>Monthly Daily Study Graph (Hours)</h2>
-        <div class="muted">Daily total work time stacked by Physics, Maths &amp; Chemistry</div>
-        <div class="row" style="gap:14px;font-size:0.9rem;">
-          <span><span class="dot dot-p"></span>Physics</span>
-          <span><span class="dot dot-m"></span>Maths</span>
-          <span><span class="dot dot-c"></span>Chemistry</span>
-        </div>
-        <canvas id="dailyBarChart" height="260"></canvas>
-      </div>
-
-      <div class="card">
-        <h2>Subject Balance (Month)</h2>
-        <div class="muted">Percentage share across your 3 subjects</div>
-        <div style="max-width:340px;margin:8px auto;width:100%;">
-          <canvas id="balanceDoughnutChart" height="260"></canvas>
-        </div>
-        <div class="between"><span><span class="dot dot-p"></span>Physics</span><strong id="balPhy">0h 0m (0%)</strong></div>
-        <div class="between"><span><span class="dot dot-m"></span>Maths</span><strong id="balMath">0h 0m (0%)</strong></div>
-        <div class="between"><span><span class="dot dot-c"></span>Chemistry</span><strong id="balChem">0h 0m (0%)</strong></div>
-      </div>
-
-      <div class="card">
-        <div class="between">
-          <h2>Study Logs (Selected Month)</h2>
-          <button id="pdfBtn" class="no-print" type="button">Download PDF</button>
-        </div>
-        <table>
-          <thead><tr><th>DATE</th><th>SUBJECT</th><th>TOPIC</th><th>DUR</th></tr></thead>
-          <tbody id="logsBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- VIEW 2: GROUPS -->
-    <div id="view-groups" class="wrap hidden" style="gap:14px;">
-      <div id="groupAuthNotice" class="card">
-        <div class="muted">Sign in from the <strong>Profile</strong> tab to create groups, join with a code, and sync leaderboards.</div>
-        <button class="btn-primary" type="button" onclick="switchTab('profile')">Go to Profile</button>
-      </div>
-
-      <div id="groupWorkspace" class="wrap hidden" style="gap:14px;">
-        <div class="card">
-          <div class="between">
-            <div>
-              <h2 id="activeGroupTitle">No group selected</h2>
-              <div id="activeGroupCode" class="muted">Create or join a group below</div>
-            </div>
-            <select id="groupSelect" style="max-width:240px;"></select>
-          </div>
-          <div class="row">
-            <input id="groupNameInput" type="text" placeholder="New group name" />
-            <button id="createGroupBtn" class="btn-primary" type="button">Create</button>
-          </div>
-          <div class="row">
-            <input id="joinCodeInput" type="text" placeholder="Join code" />
-            <button id="joinGroupBtn" type="button">Join</button>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="between">
-            <h2>Group Leaderboard</h2>
-            <button id="refreshLbBtn" type="button">Refresh</button>
-          </div>
-          <table>
-            <thead><tr><th>MEMBER</th><th>MONTH</th><th>P/M/C</th></tr></thead>
-            <tbody id="lbBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- VIEW 3: PROFILE SETTINGS -->
-    <div id="view-profile" class="wrap hidden" style="gap:14px;">
-      <div class="card">
-        <h2>Account</h2>
-        <div id="signedOutBox" class="grid-2">
-          <input id="emailInput" type="email" value="pujithnilanga8@gmail.com" placeholder="Email" />
-          <input id="passwordInput" type="password" placeholder="Password (min 6 chars)" />
-          <button id="signInBtn" class="btn-primary" type="button">Sign In</button>
-          <button id="signUpBtn" type="button">Sign Up</button>
-        </div>
-        <div id="signedInBox" class="hidden" style="display:grid;gap:10px;">
-          <div class="between">
-            <div>
-              <strong id="profileEmailText"></strong>
-              <div id="profileStatusText" class="muted">Authenticated</div>
-            </div>
-            <button id="signOutBtn" type="button">Sign Out</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Profile Settings</h2>
-        <div class="row">
-          <label class="muted" for="displayNameInput">Display Name</label>
-          <input id="displayNameInput" type="text" placeholder="Pujith Nilanga" />
-        </div>
-        <div class="row">
-          <label class="muted" for="goalInput">Daily Goal (Hrs)</label>
-          <input id="goalInput" type="number" min="1" max="24" step="0.5" value="8" />
-        </div>
-        <div class="row">
-          <label class="muted" for="defaultSubSelect">Default Subject</label>
-          <select id="defaultSubSelect">
+          <input id="logDate" type="date" />
+          <select id="logSub">
             <option value="physics">Physics</option>
             <option value="maths">Maths</option>
             <option value="chemistry">Chemistry</option>
           </select>
+          <input id="logMins" type="number" min="1" placeholder="Minutes (e.g. 90)" />
+          <input id="logTopic" type="text" placeholder="Topic / Notes" />
         </div>
-        <div class="row">
-          <button id="saveProfileBtn" class="btn-ok" type="button">Save Profile</button>
-          <button id="themeBtn" type="button">☀️ Light Theme</button>
+        <div>
+          <button id="addLogBtn" class="btn-ok" type="button">+ Add Log</button>
         </div>
       </div>
 
       <div class="card">
-        <h2>Data &amp; Storage</h2>
-        <div class="muted">Local logs are stored in this browser (`pmc_study_v2`). Cloud sync updates `user_progress`.</div>
-        <button id="resetAllBtn" class="btn-danger" type="button">Reset All Local Data</button>
+        <h2>Daily Study Hours (Stacked)</h2>
+        <canvas id="barChart" height="220"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>Monthly Subject Balance</h2>
+        <div class="donut-wrap">
+          <canvas id="donutChart"></canvas>
+        </div>
+        <div>
+          <div class="legend-row">
+            <span><i class="dot" style="background:var(--physics)"></i>Physics</span>
+            <strong id="phyStat">0m (0%)</strong>
+          </div>
+          <div class="legend-row">
+            <span><i class="dot" style="background:var(--maths)"></i>Maths</span>
+            <strong id="mathStat">0m (0%)</strong>
+          </div>
+          <div class="legend-row">
+            <span><i class="dot" style="background:var(--chem)"></i>Chemistry</span>
+            <strong id="chemStat">0m (0%)</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Study Logs (Selected Month)</h2>
+        <div class="between no-print" style="gap:8px;flex-wrap:wrap;">
+          <button id="downloadPdfBtn" type="button">Download PDF</button>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <input id="clearDayInput" type="date" style="padding:7px 9px;font-size:0.85rem;" />
+            <button id="clearDayBtn" class="btn-danger" type="button" style="padding:7px 11px;font-size:0.85rem;">Clear Day</button>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+          <table>
+            <thead>
+              <tr>
+                <th>DATE</th>
+                <th>SUBJECT</th>
+                <th>TOPIC</th>
+                <th>DUR</th>
+                <th class="no-print">ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="logsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: GROUPS -->
+    <section id="tab-groups" class="hidden" style="display:grid;gap:14px;">
+      <div class="card">
+        <h2>Study Groups</h2>
+        <div class="row">
+          <input id="groupNameInput" type="text" placeholder="Group name (e.g. 2027 AL PMC)" />
+          <button id="createGroupBtn" class="btn-accent" type="button">Create / Save</button>
+        </div>
+        <div id="groupsList" class="muted">No groups saved yet.</div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PROFILE & CLOUD SYNC -->
+    <section id="tab-profile" class="hidden" style="display:grid;gap:14px;">
+      <div class="card">
+        <h2>Profile & Supabase Config</h2>
+        <div class="row">
+          <input id="profileName" type="text" placeholder="Your name" />
+          <input id="sbUrl" type="text" placeholder="Supabase URL" />
+          <input id="sbKey" type="password" placeholder="Supabase Anon Key" />
+          <input id="sbUserId" type="text" placeholder="User ID / Email key" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="saveProfileBtn" class="btn-ok" type="button">Save Settings</button>
+          <button id="pullCloudBtn" type="button">Pull Cloud Data</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- EDIT LOG MODAL -->
+  <div id="editLogModal" class="hidden no-print" style="position:fixed;inset:0;background:rgba(2,6,23,0.78);display:grid;place-items:center;padding:14px;z-index:60;">
+    <div class="card" style="width:100%;max-width:460px;">
+      <div class="between">
+        <h2>Edit Study Log</h2>
+        <button id="closeEditLogBtn" type="button">✕</button>
+      </div>
+      <input id="editLogId" type="hidden" />
+      <div class="row">
+        <input id="editLogDate" type="date" />
+        <select id="editLogSub">
+          <option value="physics">Physics</option>
+          <option value="maths">Maths</option>
+          <option value="chemistry">Chemistry</option>
+        </select>
+      </div>
+      <div class="row">
+        <input id="editLogMins" type="number" min="1" placeholder="Minutes" />
+        <input id="editLogTopic" type="text" placeholder="Topic / Notes" />
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="saveEditLogBtn" class="btn-ok" type="button">Save Changes</button>
+        <button id="cancelEditLogBtn" type="button">Cancel</button>
       </div>
     </div>
   </div>
 
-  <!-- Bottom Navigation -->
-  <nav class="nav-bar no-print">
-    <div class="nav-inner">
-      <button class="nav-btn active" data-tab="analyzer" type="button">Analyzer</button>
-      <button class="nav-btn" data-tab="groups" type="button">Groups</button>
-      <button class="nav-btn" data-tab="profile" type="button">Profile</button>
-    </div>
+  <nav class="nav no-print">
+    <button data-tab="analyzer" class="active" type="button">Analyzer</button>
+    <button data-tab="groups" type="button">Groups</button>
+    <button data-tab="profile" type="button">Profile</button>
   </nav>
 
   <script>
-    const SUPABASE_URL = 'https://ubfyjizxsqmfpkjerkmr.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_eCFGwXBKdg5NXaSf4h5ccA_ZH6LGOne';
-    const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-    const STORAGE_KEY = 'pmc_study_v2';
-
-    let currentUser = null;
-    let activeGroupId = null;
-    let swSubject = 'physics';
-    let manSubject = 'physics';
-    let swSeconds = 0;
-    let swInterval = null;
+    const STORAGE_KEY = 'pmc_study_state_v1';
     let barChart = null;
-    let doughnutChart = null;
+    let donutChart = null;
 
-    function loadState() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+    function todayISO() {
+      const d = new Date();
+      const off = d.getTimezoneOffset();
+      return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
     }
-    function saveState(s) { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
+
     function ensureState() {
-      const s = loadState();
-      s.logs = Array.isArray(s.logs) ? s.logs : [];
-      s.medDays = Array.isArray(s.medDays) ? s.medDays : [];
-      s.profile = s.profile || { name: 'Pujith Nilanga', goalHrs: 8, defaultSubject: 'physics', light: false };
-      return s;
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          return {
+            logs: Array.isArray(parsed.logs) ? parsed.logs : [],
+            groups: Array.isArray(parsed.groups) ? parsed.groups : [],
+            profile: parsed.profile || { name: '', sbUrl: '', sbKey: '', sbUserId: '' },
+            lastSync: parsed.lastSync || ''
+          };
+        } catch (_) {}
+      }
+      return { logs: [], groups: [], profile: { name: '', sbUrl: '', sbKey: '', sbUserId: '' }, lastSync: '' };
     }
+
+    function saveState(st) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+    }
+
     function showStatus(msg, isErr = false) {
-      const el = document.getElementById('statusBox');
+      const el = document.getElementById('statusBar');
       el.textContent = msg;
-      el.className = `status ${isErr ? 'err' : 'ok'} no-print`;
+      el.className = isErr ? 'status err' : 'status';
       el.classList.remove('hidden');
     }
+
     function fmtDur(mins) {
-      const m = Math.max(0, Math.round(mins));
+      const m = Math.max(0, Number(mins || 0));
       const h = Math.floor(m / 60);
-      const r = m % 60;
-      return h > 0 ? `${h}h ${r}m` : `${r}m`;
-    }
-    function todayStr() { return new Date().toISOString().slice(0, 10); }
-    function currentMonthStr() { return document.getElementById('monthSelect').value || todayStr().slice(0, 7); }
-
-    function switchTab(tab) {
-      const titles = { analyzer: 'Personal Analyzer', groups: 'Study Groups', profile: 'Profile Settings' };
-      document.getElementById('pageTitle').textContent = titles[tab] || 'PMC Study Analyzer';
-      ['analyzer', 'groups', 'profile'].forEach((t) => {
-        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
-      });
-      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-      if (tab === 'analyzer') renderAll();
-      if (tab === 'groups') refreshGroupsView();
+      const rem = m % 60;
+      return `${h}h ${rem}m`;
     }
 
-    document.querySelectorAll('.nav-btn').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
+    function getMonths(logs) {
+      const set = new Set(logs.map((l) => String(l.date || '').slice(0, 7)).filter((x) => /^\d{4}-\d{2}$/.test(x)));
+      set.add(todayISO().slice(0, 7));
+      return [...set].sort().reverse();
+    }
 
-    function initControls() {
-      const st = ensureState();
-      if (st.profile.light) document.body.classList.add('light');
-      document.getElementById('themeBtn').textContent = st.profile.light ? '🌙 Dark Theme' : '☀️ Light Theme';
-      document.getElementById('displayNameInput').value = st.profile.name || '';
-      document.getElementById('goalInput').value = st.profile.goalHrs || 8;
-      document.getElementById('defaultSubSelect').value = st.profile.defaultSubject || 'physics';
-      swSubject = manSubject = st.profile.defaultSubject || 'physics';
-
-      const now = new Date();
-      document.getElementById('todayLabel').textContent = now.toLocaleDateString('en-US', {
-        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-      });
-      document.getElementById('manDateInput').value = todayStr();
-
+    function populateMonths(st) {
       const sel = document.getElementById('monthSelect');
-      const months = [];
-      for (let i = -3; i <= 1; i++) {
-        const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
-        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        const label = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-        months.push({ key, label });
+      const prev = sel.value;
+      const months = getMonths(st.logs);
+      sel.innerHTML = months.map((m) => `<option value="${m}">${m}</option>`).join('');
+      sel.value = months.includes(prev) ? prev : months[0];
+
+      const clearDayInput = document.getElementById('clearDayInput');
+      if (clearDayInput && (!clearDayInput.value || !clearDayInput.value.startsWith(sel.value))) {
+        const t = todayISO();
+        clearDayInput.value = t.startsWith(sel.value) ? t : `${sel.value}-01`;
       }
-      const def = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      sel.innerHTML = months.map((m) => `<option value="${m.key}" ${m.key === def ? 'selected' : ''}>${m.label}</option>`).join('');
     }
 
-    function addLog(date, subject, mins, topic) {
-      const st = ensureState();
-      st.logs.unshift({ id: String(Date.now() + Math.random()), date, subject, mins: Number(mins), topic: (topic || '').trim() });
-      saveState(st);
-      renderAll();
-      showStatus(`Logged ${mins}m (${subject}) on ${date}.`);
+    function daysInMonth(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      return new Date(y, m, 0).getDate();
     }
 
-    function renderMeditateGrid(monthKey, st) {
-      const [y, m] = monthKey.split('-').map(Number);
-      const daysInMonth = new Date(y, m, 0).getDate();
-      const set = new Set(st.medDays);
-      let count = 0;
-      let html = '';
-      for (let d = 1; d <= daysInMonth; d++) {
-        const ds = `${monthKey}-${String(d).padStart(2, '0')}`;
-        const done = set.has(ds);
-        if (done) count++;
-        html += `<button type="button" class="day-btn ${done ? 'done' : ''}" data-med-date="${ds}"><span>🙏</span><span>${d}</span></button>`;
+    function renderCharts(ym, monthLogs) {
+      const days = daysInMonth(ym);
+      const labels = Array.from({ length: days }, (_, i) => (i + 1) % 2 === 1 ? String(i + 1) : '');
+      const phy = Array(days).fill(0);
+      const mat = Array(days).fill(0);
+      const che = Array(days).fill(0);
+
+      for (const l of monthLogs) {
+        const day = Number(String(l.date || '').slice(8, 10));
+        if (day < 1 || day > days) continue;
+        const hrs = Number(l.mins || 0) / 60;
+        if (l.subject === 'physics') phy[day - 1] += hrs;
+        else if (l.subject === 'maths') mat[day - 1] += hrs;
+        else if (l.subject === 'chemistry') che[day - 1] += hrs;
       }
-      document.getElementById('medGrid').innerHTML = html;
-      document.getElementById('medBadge').textContent = `${count}/${daysInMonth} days (${count * 5}m)`;
-    }
-
-    function renderAll() {
-      const st = ensureState();
-      const monthKey = currentMonthStr();
-      const today = todayStr();
-      const goalMins = Math.max(1, Number(st.profile.goalHrs || 8) * 60);
-
-      renderMeditateGrid(monthKey, st);
-
-      const monthLogs = st.logs.filter((l) => l.date.startsWith(monthKey));
-      const todayLogs = st.logs.filter((l) => l.date === today);
-      const sumBySub = (arr, sub) => arr.filter((l) => l.subject === sub).reduce((a, b) => a + Number(b.mins || 0), 0);
-
-      const tP = sumBySub(todayLogs, 'physics');
-      const tM = sumBySub(todayLogs, 'maths');
-      const tC = sumBySub(todayLogs, 'chemistry');
-      const tTot = tP + tM + tC;
-
-      document.getElementById('dailyTotalText').textContent = fmtDur(tTot);
-      const pctGoal = Math.min(100, Math.round((tTot / goalMins) * 100));
-      document.getElementById('dailyGoalBar').style.width = `${pctGoal}%`;
-      document.getElementById('dailyGoalSub').textContent = `${pctGoal}% of ${st.profile.goalHrs}h goal`;
-      document.getElementById('todayPhy').textContent = fmtDur(tP);
-      document.getElementById('todayMath').textContent = fmtDur(tM);
-      document.getElementById('todayChem').textContent = fmtDur(tC);
-
-      const mP = sumBySub(monthLogs, 'physics');
-      const mM = sumBySub(monthLogs, 'maths');
-      const mC = sumBySub(monthLogs, 'chemistry');
-      const mTot = mP + mM + mC;
-      const activeDays = new Set(monthLogs.map((l) => l.date)).size || 1;
-
-      document.getElementById('monthTotalText').textContent = fmtDur(mTot);
-      document.getElementById('monthAvgText').textContent = `Avg: ${fmtDur(mTot / activeDays)} / active day`;
-      const pairs = [['Physics', mP], ['Maths', mM], ['Chemistry', mC]].sort((a, b) => b[1] - a[1]);
-      document.getElementById('topFocusText').textContent = mTot > 0 ? `Top focus: ${pairs[0][0]}` : 'Top focus: -';
-
-      const pctSub = (v) => (mTot > 0 ? Math.round((v / mTot) * 100) : 0);
-      document.getElementById('balPhy').textContent = `${fmtDur(mP)} (${pctSub(mP)}%)`;
-      document.getElementById('balMath').textContent = `${fmtDur(mM)} (${pctSub(mM)}%)`;
-      document.getElementById('balChem').textContent = `${fmtDur(mC)} (${pctSub(mC)}%)`;
-
-      const [y, m] = monthKey.split('-').map(Number);
-      const daysInMonth = new Date(y, m, 0).getDate();
-      const labels = Array.from({ length: daysInMonth }, (_, i) => String(i + 1));
-      const series = (sub) =>
-        labels.map((d) => {
-          const ds = `${monthKey}-${String(d).padStart(2, '0')}`;
-          return +(sumBySub(monthLogs.filter((l) => l.date === ds), sub) / 60).toFixed(2);
-        });
-
-      const gridColor = document.body.classList.contains('light')
-        ? 'rgba(15, 23, 42, 0.12)'
-        : 'rgba(148, 163, 184, 0.16)';
-      const tickColor = document.body.classList.contains('light') ? '#475569' : '#94a3b8';
 
       if (barChart) barChart.destroy();
-      barChart = new Chart(document.getElementById('dailyBarChart'), {
+      barChart = new Chart(document.getElementById('barChart'), {
         type: 'bar',
         data: {
           labels,
           datasets: [
-            { label: 'Physics', data: series('physics'), backgroundColor: '#3b82f6', borderRadius: 3, barThickness: 5, maxBarThickness: 7 },
-            { label: 'Maths', data: series('maths'), backgroundColor: '#10b981', borderRadius: 3, barThickness: 5, maxBarThickness: 7 },
-            { label: 'Chemistry', data: series('chemistry'), backgroundColor: '#f59e0b', borderRadius: 3, barThickness: 5, maxBarThickness: 7 }
+            { label: 'Physics', data: phy, backgroundColor: '#3b82f6', stack: 's' },
+            { label: 'Maths', data: mat, backgroundColor: '#10b981', stack: 's' },
+            { label: 'Chemistry', data: che, backgroundColor: '#f59e0b', stack: 's' }
           ]
         },
         options: {
           responsive: true,
-          plugins: { legend: { display: false } },
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { labels: { color: '#e8eefc' } } },
           scales: {
-            x: {
-              stacked: true,
-              grid: { display: false },
-              ticks: {
-                color: tickColor,
-                autoSkip: false,
-                maxRotation: 0,
-                callback(_, idx) {
-                  const day = idx + 1;
-                  return day % 2 === 1 || day === daysInMonth ? String(day) : '';
-                }
-              }
-            },
-            y: {
-              stacked: true,
-              beginAtZero: true,
-              border: { display: false },
-              grid: { color: gridColor },
-              ticks: {
-                color: tickColor,
-                stepSize: 0.5,
-                callback: (v) => Number(v).toFixed(1)
-              }
-            }
+            x: { stacked: true, ticks: { color: '#94a3b8', autoSkip: false }, grid: { display: false } },
+            y: { stacked: true, ticks: { color: '#94a3b8', stepSize: 0.5 }, grid: { color: 'rgba(255,255,255,0.08)' } }
           }
         }
       });
 
-      const doughnutData = mTot > 0 ? [mP, mM, mC] : [1, 0, 0];
-      const doughnutColors = mTot > 0 ? ['#3b82f6', '#10b981', '#f59e0b'] : ['rgba(59,130,246,0.25)', 'transparent', 'transparent'];
+      const pMin = monthLogs.filter((l) => l.subject === 'physics').reduce((a, b) => a + Number(b.mins || 0), 0);
+      const mMin = monthLogs.filter((l) => l.subject === 'maths').reduce((a, b) => a + Number(b.mins || 0), 0);
+      const cMin = monthLogs.filter((l) => l.subject === 'chemistry').reduce((a, b) => a + Number(b.mins || 0), 0);
+      const total = pMin + mMin + cMin;
+      const pct = (v) => (total ? Math.round((v / total) * 100) : 0);
 
-      if (doughnutChart) doughnutChart.destroy();
-      doughnutChart = new Chart(document.getElementById('balanceDoughnutChart'), {
+      document.getElementById('phyStat').textContent = `${fmtDur(pMin)} (${pct(pMin)}%)`;
+      document.getElementById('mathStat').textContent = `${fmtDur(mMin)} (${pct(mMin)}%)`;
+      document.getElementById('chemStat').textContent = `${fmtDur(cMin)} (${pct(cMin)}%)`;
+
+      if (donutChart) donutChart.destroy();
+      donutChart = new Chart(document.getElementById('donutChart'), {
         type: 'doughnut',
         data: {
           labels: ['Physics', 'Maths', 'Chemistry'],
-          datasets: [{ data: doughnutData, backgroundColor: doughnutColors, borderWidth: 0, hoverOffset: 4 }]
+          datasets: [{
+            data: total ? [pMin, mMin, cMin] : [0, 0, 1],
+            backgroundColor: total ? ['#3b82f6', '#10b981', '#f59e0b'] : ['rgba(255,255,255,0.08)'],
+            borderWidth: 0
+          }]
         },
-        options: { responsive: true, cutout: '72%', plugins: { legend: { display: false } } }
+        options: {
+          responsive: true,
+          cutout: '74%',
+          plugins: { legend: { display: false } }
+        }
       });
+    }
+
+    function renderAll() {
+      const st = ensureState();
+      populateMonths(st);
+
+      const ym = document.getElementById('monthSelect').value;
+      const monthLogs = st.logs
+        .filter((l) => String(l.date || '').startsWith(ym))
+        .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+      renderCharts(ym, monthLogs);
 
       document.getElementById('logsBody').innerHTML = monthLogs.length
-        ? monthLogs.map((l) => `<tr><td>${l.date}</td><td style="text-transform:capitalize;">${l.subject}</td><td>${l.topic || '-'}</td><td>${fmtDur(l.mins)}</td></tr>`).join('')
-        : '<tr><td colspan="4" class="muted">No study logs for this month.</td></tr>';
+        ? monthLogs.map((l) => `
+            <tr>
+              <td style="white-space:nowrap;">${l.date}</td>
+              <td style="text-transform:capitalize;white-space:nowrap;">${l.subject}</td>
+              <td>${l.topic || '-'}</td>
+              <td style="white-space:nowrap;">${fmtDur(l.mins)}</td>
+              <td class="no-print" style="white-space:nowrap;">
+                <button type="button" data-edit-log="${l.id}" style="padding:5px 8px;font-size:0.78rem;">Edit</button>
+                <button type="button" class="btn-danger" data-del-log="${l.id}" style="padding:5px 9px;font-size:0.78rem;">Del</button>
+              </td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="5" class="muted">No study logs for this month.</td></tr>';
+
+      document.getElementById('groupsList').innerHTML = st.groups.length
+        ? st.groups.map((g) => `<div style="padding:6px 0;border-bottom:1px solid var(--line);">${g}</div>`).join('')
+        : 'No groups saved yet.';
+
+      document.getElementById('profileName').value = st.profile.name || '';
+      document.getElementById('sbUrl').value = st.profile.sbUrl || '';
+      document.getElementById('sbKey').value = st.profile.sbKey || '';
+      document.getElementById('sbUserId').value = st.profile.sbUserId || '';
+
+      document.getElementById('syncMeta').textContent = st.lastSync
+        ? `Last synced: ${st.lastSync}`
+        : 'Local storage ready';
     }
 
-    function renderSw() {
-      const h = String(Math.floor(swSeconds / 3600)).padStart(2, '0');
-      const m = String(Math.floor((swSeconds % 3600) / 60)).padStart(2, '0');
-      const s = String(swSeconds % 60).padStart(2, '0');
-      document.getElementById('swDisplay').textContent = `${h}:${m}:${s}`;
-      document.getElementById('swActiveBadge').textContent = swSubject[0].toUpperCase() + swSubject.slice(1);
+    function closeEditModal() {
+      document.getElementById('editLogModal').classList.add('hidden');
+      document.getElementById('editLogId').value = '';
     }
 
-    document.querySelectorAll('[data-sw-sub]').forEach((btn) => btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-sw-sub]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      swSubject = btn.dataset.swSub;
-      renderSw();
-    }));
-    document.querySelectorAll('[data-man-sub]').forEach((btn) => btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-man-sub]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      manSubject = btn.dataset.manSub;
-    }));
+    // Tabs
+    document.querySelectorAll('.nav button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.nav button').forEach((b) => b.classList.toggle('active', b === btn));
+        document.getElementById('tab-analyzer').classList.toggle('hidden', tab !== 'analyzer');
+        document.getElementById('tab-groups').classList.toggle('hidden', tab !== 'groups');
+        document.getElementById('tab-profile').classList.toggle('hidden', tab !== 'profile');
+      });
+    });
 
-    document.getElementById('swStartBtn').addEventListener('click', () => {
-      if (!swInterval) swInterval = setInterval(() => { swSeconds++; renderSw(); }, 1000);
-    });
-    document.getElementById('swPauseBtn').addEventListener('click', () => { clearInterval(swInterval); swInterval = null; });
-    document.getElementById('swSaveBtn').addEventListener('click', () => {
-      clearInterval(swInterval); swInterval = null;
-      addLog(todayStr(), swSubject, Math.max(1, Math.round(swSeconds / 60)), document.getElementById('swTopicInput').value);
-      swSeconds = 0; document.getElementById('swTopicInput').value = ''; renderSw();
-    });
-    document.getElementById('manSaveBtn').addEventListener('click', () => {
-      const mins = Number(document.getElementById('manMinsInput').value || 0);
-      if (mins <= 0) return showStatus('Enter duration in minutes.', true);
-      addLog(document.getElementById('manDateInput').value || todayStr(), manSubject, mins, document.getElementById('manTopicInput').value);
-      document.getElementById('manTopicInput').value = '';
-    });
-    document.getElementById('medGrid').addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-med-date]');
-      if (!btn) return;
-      const st = ensureState();
-      const idx = st.medDays.indexOf(btn.dataset.medDate);
-      if (idx >= 0) st.medDays.splice(idx, 1); else st.medDays.push(btn.dataset.medDate);
-      saveState(st); renderAll();
-    });
-    document.getElementById('monthSelect').addEventListener('change', () => { renderAll(); if (currentUser) loadLeaderboard(); });
-    document.getElementById('pdfBtn').addEventListener('click', () => window.print());
+    // Add log
+    document.getElementById('addLogBtn').addEventListener('click', () => {
+      const date = document.getElementById('logDate').value;
+      const subject = document.getElementById('logSub').value;
+      const mins = Number(document.getElementById('logMins').value || 0);
+      const topic = document.getElementById('logTopic').value.trim();
 
-    // Profile Settings
-    document.getElementById('saveProfileBtn').addEventListener('click', async () => {
+      if (!date || mins <= 0) return showStatus('Enter a valid date and minutes.', true);
+
       const st = ensureState();
-      st.profile.name = document.getElementById('displayNameInput').value.trim() || 'Pujith Nilanga';
-      st.profile.goalHrs = Math.max(1, Number(document.getElementById('goalInput').value || 8));
-      st.profile.defaultSubject = document.getElementById('defaultSubSelect').value;
+      st.logs.push({ id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, date, subject, mins, topic });
       saveState(st);
-      if (sb && currentUser) await sb.auth.updateUser({ data: { full_name: st.profile.name } });
+      document.getElementById('logMins').value = '';
+      document.getElementById('logTopic').value = '';
+      renderAll();
+      showStatus('Study log added.');
+    });
+
+    // Row edit & delete
+    document.getElementById('logsBody').addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-edit-log]');
+      if (editBtn) {
+        const id = String(editBtn.dataset.editLog);
+        const st = ensureState();
+        const log = st.logs.find((x) => String(x.id) === id);
+        if (!log) return;
+        document.getElementById('editLogId').value = log.id;
+        document.getElementById('editLogDate').value = log.date;
+        document.getElementById('editLogSub').value = log.subject;
+        document.getElementById('editLogMins').value = log.mins;
+        document.getElementById('editLogTopic').value = log.topic || '';
+        document.getElementById('editLogModal').classList.remove('hidden');
+        return;
+      }
+
+      const delBtn = e.target.closest('[data-del-log]');
+      if (delBtn) {
+        const id = String(delBtn.dataset.delLog);
+        if (!confirm('Delete this study log?')) return;
+        const st = ensureState();
+        st.logs = st.logs.filter((x) => String(x.id) !== id);
+        saveState(st);
+        renderAll();
+        showStatus('Study log deleted.');
+      }
+    });
+
+    // Clear ONLY one day
+    document.getElementById('clearDayBtn').addEventListener('click', () => {
+      const day = document.getElementById('clearDayInput').value;
+      if (!day) return showStatus('Select a date first.', true);
+      if (!confirm(`Delete all study logs for ${day}?`)) return;
+
+      const st = ensureState();
+      const before = st.logs.length;
+      st.logs = st.logs.filter((x) => x.date !== day);
+      const removed = before - st.logs.length;
+      if (!removed) return showStatus(`No logs found for ${day}.`);
+
+      saveState(st);
+      renderAll();
+      showStatus(`Deleted ${removed} log(s) for ${day}.`);
+    });
+
+    // Save edited log
+    document.getElementById('saveEditLogBtn').addEventListener('click', () => {
+      const id = String(document.getElementById('editLogId').value);
+      const date = document.getElementById('editLogDate').value;
+      const subject = document.getElementById('editLogSub').value;
+      const mins = Number(document.getElementById('editLogMins').value || 0);
+      const topic = document.getElementById('editLogTopic').value.trim();
+
+      if (!date || mins <= 0) return showStatus('Valid date and duration required.', true);
+
+      const st = ensureState();
+      const idx = st.logs.findIndex((x) => String(x.id) === id);
+      if (idx < 0) return;
+
+      st.logs[idx] = { ...st.logs[idx], date, subject, mins, topic };
+      saveState(st);
+      closeEditModal();
+      renderAll();
+      showStatus(`Updated log (${date}).`);
+    });
+
+    document.getElementById('closeEditLogBtn').addEventListener('click', closeEditModal);
+    document.getElementById('cancelEditLogBtn').addEventListener('click', closeEditModal);
+
+    // Month change & PDF
+    document.getElementById('monthSelect').addEventListener('change', renderAll);
+    document.getElementById('downloadPdfBtn').addEventListener('click', () => window.print());
+
+    // Groups
+    document.getElementById('createGroupBtn').addEventListener('click', () => {
+      const name = document.getElementById('groupNameInput').value.trim();
+      if (!name) return;
+      const st = ensureState();
+      if (!st.groups.includes(name)) st.groups.push(name);
+      saveState(st);
+      document.getElementById('groupNameInput').value = '';
+      renderAll();
+      showStatus('Group saved.');
+    });
+
+    // Profile & Supabase sync
+    document.getElementById('saveProfileBtn').addEventListener('click', () => {
+      const st = ensureState();
+      st.profile = {
+        name: document.getElementById('profileName').value.trim(),
+        sbUrl: document.getElementById('sbUrl').value.trim(),
+        sbKey: document.getElementById('sbKey').value.trim(),
+        sbUserId: document.getElementById('sbUserId').value.trim()
+      };
+      saveState(st);
       renderAll();
       showStatus('Profile settings saved.');
     });
-    document.getElementById('themeBtn').addEventListener('click', () => {
+
+    async function syncToCloud() {
       const st = ensureState();
-      st.profile.light = !st.profile.light;
+      const { sbUrl, sbKey, sbUserId } = st.profile;
+      if (!sbUrl || !sbKey || !sbUserId) return showStatus('Set Supabase URL, Key, and User ID in Profile first.', true);
+
+      const client = window.supabase.createClient(sbUrl, sbKey);
+      const payload = {
+        user_id: sbUserId,
+        data: { logs: st.logs, groups: st.groups, profile: { name: st.profile.name } },
+        updated_at: new Date().toISOString()
+      };
+
+      const { error } = await client.from('user_progress').upsert(payload, { onConflict: 'user_id' });
+      if (error) return showStatus(`Sync failed: ${error.message}`, true);
+
+      st.lastSync = new Date().toLocaleString();
       saveState(st);
-      document.body.classList.toggle('light', st.profile.light);
-      document.getElementById('themeBtn').textContent = st.profile.light ? '🌙 Dark Theme' : '☀️ Light Theme';
       renderAll();
-    });
-    document.getElementById('resetAllBtn').addEventListener('click', () => {
-      if (!confirm('Reset all local study logs and meditation marks?')) return;
-      const st = ensureState();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ profile: st.profile, logs: [], medDays: [] }));
-      renderAll();
-      showStatus('Local logs reset.');
-    });
-
-    // Auth & Groups
-    async function refreshSession() {
-      if (!sb) return;
-      const { data: { session } } = await sb.auth.getSession();
-      currentUser = session?.user || null;
-      document.getElementById('signedOutBox').classList.toggle('hidden', !!currentUser);
-      document.getElementById('signedInBox').classList.toggle('hidden', !currentUser);
-      if (currentUser) {
-        document.getElementById('profileEmailText').textContent = currentUser.email;
-        const metaName = currentUser.user_metadata?.full_name;
-        if (metaName) document.getElementById('displayNameInput').value = metaName;
-      }
-      refreshGroupsView();
-    }
-
-    async function refreshGroupsView() {
-      document.getElementById('groupAuthNotice').classList.toggle('hidden', !!currentUser);
-      document.getElementById('groupWorkspace').classList.toggle('hidden', !currentUser);
-      if (!sb || !currentUser) return;
-
-      const { data: mems } = await sb.from('group_members').select('group_id, groups(id,name,join_code)').eq('user_id', currentUser.id);
-      const sel = document.getElementById('groupSelect');
-      sel.innerHTML = '';
-      (mems || []).forEach((m) => {
-        if (!m.groups) return;
-        const opt = document.createElement('option');
-        opt.value = m.groups.id;
-        opt.textContent = `${m.groups.name} (${m.groups.join_code})`;
-        sel.appendChild(opt);
-      });
-      activeGroupId = sel.value || null;
-      const selected = (mems || []).find((m) => m.groups && m.groups.id === activeGroupId)?.groups;
-      document.getElementById('activeGroupTitle').textContent = selected ? selected.name : 'No group selected';
-      document.getElementById('activeGroupCode').textContent = selected ? `Join code: ${selected.join_code}` : 'Create or join a group below';
-      await loadLeaderboard();
-    }
-
-    async function loadLeaderboard() {
-      const tb = document.getElementById('lbBody');
-      if (!sb || !currentUser || !activeGroupId) {
-        tb.innerHTML = '<tr><td colspan="3" class="muted">No active group.</td></tr>';
-        return;
-      }
-      const { data: mems } = await sb.from('group_members').select('user_id').eq('group_id', activeGroupId);
-      const ids = (mems || []).map((m) => m.user_id);
-      if (!ids.length) return;
-      const { data: prog } = await sb.from('user_progress').select('user_id,email,hours,subject').in('user_id', ids).eq('month_key', currentMonthStr());
-      const map = new Map();
-      ids.forEach((id) => map.set(id, { email: id === currentUser.id ? currentUser.email : id.slice(0, 8), m: 0, p: 0, mt: 0, c: 0 }));
-      (prog || []).forEach((r) => {
-        const e = map.get(r.user_id) || { email: r.email || r.user_id.slice(0, 8), m: 0, p: 0, mt: 0, c: 0 };
-        const h = Number(r.hours || 0);
-        e.m += h;
-        if (r.subject === 'physics') e.p += h;
-        if (r.subject === 'maths') e.mt += h;
-        if (r.subject === 'chemistry') e.c += h;
-        map.set(r.user_id, e);
-      });
-      tb.innerHTML = Array.from(map.values()).map((e) => `<tr><td>${e.email}</td><td>${e.m}h</td><td>${e.p}/${e.mt}/${e.c}</td></tr>`).join('');
-    }
-
-    document.getElementById('signInBtn').addEventListener('click', async () => {
-      const { error } = await sb.auth.signInWithPassword({
-        email: document.getElementById('emailInput').value.trim(),
-        password: document.getElementById('passwordInput').value
-      });
-      if (error) return showStatus(error.message, true);
-      showStatus('Signed in.'); await refreshSession();
-    });
-    document.getElementById('signUpBtn').addEventListener('click', async () => {
-      const { error } = await sb.auth.signUp({
-        email: document.getElementById('emailInput').value.trim(),
-        password: document.getElementById('passwordInput').value,
-        options: { emailRedirectTo: 'https://itzpujith.github.io/PMC-study/' }
-      });
-      if (error) return showStatus(error.message, true);
-      showStatus('Signed up! Check email if confirmation is required.');
-    });
-    document.getElementById('signOutBtn').addEventListener('click', async () => { await sb.auth.signOut(); await refreshSession(); });
-
-    document.getElementById('createGroupBtn').addEventListener('click', async () => {
-      const name = document.getElementById('groupNameInput').value.trim();
-      if (!name || !currentUser) return;
-      const code = Math.random().toString(36).slice(2, 8).toUpperCase();
-      const { data: grp, error } = await sb.from('groups').insert({ name, join_code: code, created_by: currentUser.id }).select().single();
-      if (error) return showStatus(error.message, true);
-      await sb.from('group_members').insert({ group_id: grp.id, user_id: currentUser.id });
-      document.getElementById('groupNameInput').value = '';
-      showStatus(`Created group "${name}" (${code}).`);
-      await refreshGroupsView();
-    });
-    document.getElementById('joinGroupBtn').addEventListener('click', async () => {
-      const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
-      const { data: grp } = await sb.from('groups').select('id').eq('join_code', code).single();
-      if (!grp || !currentUser) return showStatus('Group not found.', true);
-      await sb.from('group_members').insert({ group_id: grp.id, user_id: currentUser.id });
-      document.getElementById('joinCodeInput').value = '';
-      showStatus('Joined group.');
-      await refreshGroupsView();
-    });
-    document.getElementById('groupSelect').addEventListener('change', (e) => { activeGroupId = e.target.value; refreshGroupsView(); });
-    document.getElementById('refreshLbBtn').addEventListener('click', loadLeaderboard);
-
-    document.getElementById('syncBtn').addEventListener('click', async () => {
-      if (!sb || !currentUser) return showStatus('Sign in from Profile first.', true);
-      const monthKey = currentMonthStr();
-      const logs = ensureState().logs.filter((l) => l.date.startsWith(monthKey));
-      const sumH = (sub) => +(logs.filter((l) => l.subject === sub).reduce((a, b) => a + Number(b.mins || 0), 0) / 60).toFixed(2);
-      const payloads = ['physics', 'maths', 'chemistry'].map((sub) => ({
-        user_id: currentUser.id, email: currentUser.email, month_key: monthKey, subject: sub, hours: sumH(sub)
-      }));
-      const { error } = await sb.from('user_progress').upsert(payloads, { onConflict: 'user_id,month_key,subject' });
-      if (error) return showStatus(`Sync error: ${error.message}`, true);
       showStatus('Synced to Supabase.');
-      await loadLeaderboard();
-    });
+    }
+
+    async function pullFromCloud() {
+      const st = ensureState();
+      const { sbUrl, sbKey, sbUserId } = st.profile;
+      if (!sbUrl || !sbKey || !sbUserId) return showStatus('Set Supabase URL, Key, and User ID in Profile first.', true);
+
+      const client = window.supabase.createClient(sbUrl, sbKey);
+      const { data, error } = await client.from('user_progress').select('data').eq('user_id', sbUserId).maybeSingle();
+      if (error) return showStatus(`Pull failed: ${error.message}`, true);
+      if (!data?.data) return showStatus('No cloud record found.');
+
+      st.logs = Array.isArray(data.data.logs) ? data.data.logs : st.logs;
+      st.groups = Array.isArray(data.data.groups) ? data.data.groups : st.groups;
+      if (data.data.profile?.name) st.profile.name = data.data.profile.name;
+      st.lastSync = new Date().toLocaleString();
+      saveState(st);
+      renderAll();
+      showStatus('Pulled cloud data.');
+    }
+
+    document.getElementById('syncBtn').addEventListener('click', syncToCloud);
+    document.getElementById('pullCloudBtn').addEventListener('click', pullFromCloud);
+
+    // Init
+    document.getElementById('logDate').value = todayISO();
+    renderAll();
 
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
-
-    initControls();
-    renderSw();
-    renderAll();
-    refreshSession();
   </script>
 </body>
 </html>
