@@ -62,6 +62,7 @@
 
     h1 { margin: 0; font-size: 1.45rem; }
     h2 { margin: 0; font-size: 1.02rem; letter-spacing: 0.04em; text-transform: uppercase; }
+    h3 { margin: 0; font-size: 0.96rem; }
 
     input, select, button {
       background: var(--card-2);
@@ -106,6 +107,41 @@
     table { width: 100%; border-collapse: collapse; min-width: 520px; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); font-size: 0.9rem; vertical-align: top; }
     th { color: var(--muted); font-size: 0.78rem; }
+
+    .member-card {
+      background: var(--card-2);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .group-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--card-2);
+      border: 1px solid var(--line);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    .group-chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+    .code-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: rgba(79, 70, 229, 0.2);
+      border: 1px solid rgba(79, 70, 229, 0.45);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      user-select: all;
+    }
 
     .status {
       padding: 10px 12px;
@@ -309,18 +345,94 @@
       </div>
     </section>
 
-    <!-- TAB 2: GROUPS (Strictly separate) -->
+    <!-- TAB 2: GROUPS (Strictly separate + Member Analytics) -->
     <section id="tab-groups" class="tab-pane hidden">
       <div class="card">
         <div class="between">
           <h2>Study Groups</h2>
-          <span class="muted">Community</span>
+          <button id="refreshGroupsBtn" type="button">🔄 Refresh</button>
         </div>
         <div class="row">
-          <input id="groupNameInput" type="text" placeholder="Group name (e.g., 2027 AL PMC)" />
+          <input id="groupNameInput" type="text" placeholder="Create group name (e.g., 2027 AL PMC)" />
           <button id="createGroupBtn" class="btn-accent" type="button">Create Group</button>
         </div>
-        <div id="groupsList" class="muted">No groups yet.</div>
+        <div class="row">
+          <input id="joinCodeInput" type="text" placeholder="Join with Group Code (e.g., PMC27A)" />
+          <button id="joinGroupBtn" class="btn-ok" type="button">Join Group</button>
+        </div>
+        <div id="groupsChips" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+      </div>
+
+      <div class="card" id="activeGroupCard">
+        <div class="between">
+          <div>
+            <h2 id="activeGroupTitle">Select or create a group</h2>
+            <div id="activeGroupMeta" class="muted">Share the group code so members can join and compare analytics.</div>
+          </div>
+          <span id="activeGroupCode" class="code-pill hidden"></span>
+        </div>
+
+        <div class="row">
+          <label style="display:grid;gap:4px;">
+            <span class="muted" style="font-size:0.75rem;">MONTH</span>
+            <input id="groupMonthInput" type="month" />
+          </label>
+          <label style="display:grid;gap:4px;">
+            <span class="muted" style="font-size:0.75rem;">SORT BY</span>
+            <select id="groupSortSelect">
+              <option value="month">Monthly Total</option>
+              <option value="today">Today Total</option>
+              <option value="med">Meditation Days</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="groupLeaderboard" class="row"></div>
+      </div>
+
+      <div class="card" id="memberDetailCard" class="hidden">
+        <div class="between">
+          <div>
+            <h2 id="memberDetailTitle">Member Analyzer</h2>
+            <div id="memberDetailMeta" class="muted"></div>
+          </div>
+          <button id="closeMemberDetailBtn" type="button">✕ Close</button>
+        </div>
+
+        <div class="row">
+          <div class="member-card">
+            <div class="muted">TODAY TOTAL</div>
+            <div id="mTodayTotal" class="stat-big">0m</div>
+            <div id="mTodaySubjects" class="muted">P: 0m · M: 0m · C: 0m</div>
+          </div>
+          <div class="member-card">
+            <div class="muted">MONTH TOTAL</div>
+            <div id="mMonthTotal" class="stat-big" style="color:#38bdf8;">0h 0m</div>
+            <div id="mMedDays" class="muted">Meditation: 0 days</div>
+          </div>
+        </div>
+
+        <div class="bar-wrap">
+          <canvas id="memberBarChart"></canvas>
+        </div>
+
+        <div class="donut-wrap">
+          <canvas id="memberDonutChart"></canvas>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>DATE</th>
+                <th>SUBJECT</th>
+                <th>TOPIC / NOTE</th>
+                <th>DUR</th>
+              </tr>
+            </thead>
+            <tbody id="memberLogsBody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -363,7 +475,7 @@
           <summary>Advanced Supabase URL / Key (only if not set in code)</summary>
           <div class="row" style="margin-top:10px;">
             <input id="sbUrl" type="text" placeholder="Supabase Project URL" />
-            <input id="sbKey" type="password" placeholder="Supabase Anon Key" />
+            <input id="sbKey" type="password" placeholder="Supabase Anon / Publishable Key" />
           </div>
         </details>
       </div>
@@ -404,11 +516,11 @@
   </nav>
 
   <script>
-    const STORAGE_KEY = 'pmc_study_analyzer_v3';
+    const STORAGE_KEY = 'pmc_study_analyzer_v4';
 
-    // Put your Supabase project URL and anon key here once so users never need to type them
-    const DEFAULT_SB_URL = '';
-    const DEFAULT_SB_KEY = '';
+    // Put your Supabase project URL and publishable/anon key here once so users never need to type them
+    const DEFAULT_SB_URL = 'https://nodwrrbvgdyncozozljx.supabase.co';
+    const DEFAULT_SB_KEY = 'sb_publishable_GdC8QlfF02Bpyqf4RhebZg_YAiMAPm6';
 
     let quickSub = 'physics';
     let swSub = 'physics';
@@ -416,9 +528,18 @@
     let swTimer = null;
     let barChart = null;
     let donutChart = null;
+    let memberBarChart = null;
+    let memberDonutChart = null;
     let sbClient = null;
     let sbClientKey = '';
     let authSession = null;
+
+    let groupState = {
+      groups: [],
+      activeGroupId: null,
+      members: [],
+      selectedMemberId: null
+    };
 
     function todayISO() {
       const d = new Date();
@@ -542,6 +663,9 @@
         const t = todayISO();
         cd.value = t.startsWith(sel.value) ? t : `${sel.value}-01`;
       }
+
+      const gm = document.getElementById('groupMonthInput');
+      if (gm && !gm.value) gm.value = sel.value;
     }
 
     function renderMeditation(ym, st) {
@@ -560,14 +684,14 @@
       document.getElementById('medSummary').textContent = `${doneCount}/${days} days (${doneCount * 5}m)`;
     }
 
-    function renderCharts(ym, monthLogs) {
+    function buildBarConfig(ym, logs, maxThickness = 12) {
       const days = daysInMonth(ym);
       const labels = Array.from({ length: days }, (_, i) => ((i + 1) % 2 === 1 ? String(i + 1) : ''));
       const phy = Array(days).fill(0);
       const mat = Array(days).fill(0);
       const che = Array(days).fill(0);
 
-      for (const l of monthLogs) {
+      for (const l of logs) {
         const day = Number(String(l.date || '').slice(8, 10));
         if (day < 1 || day > days) continue;
         const hrs = Number(l.mins || 0) / 60;
@@ -579,15 +703,14 @@
       const maxVal = Math.max(2, ...phy, ...mat, ...che);
       const suggestedMax = Math.ceil(maxVal * 2) / 2;
 
-      if (barChart) barChart.destroy();
-      barChart = new Chart(document.getElementById('barChart'), {
+      return {
         type: 'bar',
         data: {
           labels,
           datasets: [
-            { label: 'Physics', data: phy, backgroundColor: '#3b82f6', borderRadius: 5, borderSkipped: false, maxBarThickness: 12 },
-            { label: 'Maths', data: mat, backgroundColor: '#10b981', borderRadius: 5, borderSkipped: false, maxBarThickness: 12 },
-            { label: 'Chemistry', data: che, backgroundColor: '#f59e0b', borderRadius: 5, borderSkipped: false, maxBarThickness: 12 }
+            { label: 'Physics', data: phy, backgroundColor: '#3b82f6', borderRadius: 5, borderSkipped: false, maxBarThickness: maxThickness },
+            { label: 'Maths', data: mat, backgroundColor: '#10b981', borderRadius: 5, borderSkipped: false, maxBarThickness: maxThickness },
+            { label: 'Chemistry', data: che, backgroundColor: '#f59e0b', borderRadius: 5, borderSkipped: false, maxBarThickness: maxThickness }
           ]
         },
         options: {
@@ -608,31 +731,43 @@
             y: { beginAtZero: true, suggestedMax, ticks: { color: '#94a3b8', stepSize: 0.5 }, grid: { color: 'rgba(148,163,184,0.14)' } }
           }
         }
-      });
+      };
+    }
 
-      const pMin = monthLogs.filter((l) => l.subject === 'physics').reduce((a, b) => a + Number(b.mins || 0), 0);
-      const mMin = monthLogs.filter((l) => l.subject === 'maths').reduce((a, b) => a + Number(b.mins || 0), 0);
-      const cMin = monthLogs.filter((l) => l.subject === 'chemistry').reduce((a, b) => a + Number(b.mins || 0), 0);
+    function buildDonutConfig(logs) {
+      const pMin = logs.filter((l) => l.subject === 'physics').reduce((a, b) => a + Number(b.mins || 0), 0);
+      const mMin = logs.filter((l) => l.subject === 'maths').reduce((a, b) => a + Number(b.mins || 0), 0);
+      const cMin = logs.filter((l) => l.subject === 'chemistry').reduce((a, b) => a + Number(b.mins || 0), 0);
       const total = pMin + mMin + cMin;
-      const pct = (v) => (total ? Math.round((v / total) * 100) : 0);
+      return {
+        pMin, mMin, cMin, total,
+        config: {
+          type: 'doughnut',
+          data: {
+            labels: ['Physics', 'Maths', 'Chemistry'],
+            datasets: [{
+              data: total ? [pMin, mMin, cMin] : [0, 0, 1],
+              backgroundColor: total ? ['#3b82f6', '#10b981', '#f59e0b'] : ['rgba(148,163,184,0.18)'],
+              borderWidth: 0
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '74%', plugins: { legend: { display: false } } }
+        }
+      };
+    }
 
+    function renderCharts(ym, monthLogs) {
+      if (barChart) barChart.destroy();
+      barChart = new Chart(document.getElementById('barChart'), buildBarConfig(ym, monthLogs));
+
+      const { pMin, mMin, cMin, total, config } = buildDonutConfig(monthLogs);
+      const pct = (v) => (total ? Math.round((v / total) * 100) : 0);
       document.getElementById('phyStat').textContent = `${fmtDur(pMin)} (${pct(pMin)}%)`;
       document.getElementById('mathStat').textContent = `${fmtDur(mMin)} (${pct(mMin)}%)`;
       document.getElementById('chemStat').textContent = `${fmtDur(cMin)} (${pct(cMin)}%)`;
 
       if (donutChart) donutChart.destroy();
-      donutChart = new Chart(document.getElementById('donutChart'), {
-        type: 'doughnut',
-        data: {
-          labels: ['Physics', 'Maths', 'Chemistry'],
-          datasets: [{
-            data: total ? [pMin, mMin, cMin] : [0, 0, 1],
-            backgroundColor: total ? ['#3b82f6', '#10b981', '#f59e0b'] : ['rgba(148,163,184,0.18)'],
-            borderWidth: 0
-          }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, cutout: '74%', plugins: { legend: { display: false } } }
-      });
+      donutChart = new Chart(document.getElementById('donutChart'), config);
     }
 
     function renderAll() {
@@ -697,10 +832,6 @@
           `).join('')
         : '<tr><td colspan="5" class="muted">No logs for this month.</td></tr>';
 
-      document.getElementById('groupsList').innerHTML = st.groups.length
-        ? st.groups.map((g) => `<div style="padding:8px 0;border-bottom:1px solid var(--line);">${g}</div>`).join('')
-        : 'No groups yet.';
-
       document.getElementById('profileName').value = st.profile.name || '';
       document.getElementById('sbUrl').value = st.profile.sbUrl || '';
       document.getElementById('sbKey').value = st.profile.sbKey || '';
@@ -727,7 +858,7 @@
 
     // Tabs (strictly separated)
     document.querySelectorAll('.nav button').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const t = btn.dataset.tab;
         document.body.classList.remove('tab-analyzer', 'tab-groups', 'tab-profile');
         document.body.classList.add(`tab-${t}`);
@@ -736,6 +867,7 @@
         document.getElementById('tab-groups').classList.toggle('hidden', t !== 'groups');
         document.getElementById('tab-profile').classList.toggle('hidden', t !== 'profile');
         if (t === 'analyzer') renderAll();
+        if (t === 'groups') await loadGroupsAndMembers();
       });
     });
 
@@ -889,18 +1021,7 @@
     document.getElementById('monthSelect').addEventListener('change', renderAll);
     document.getElementById('downloadPdfBtn').addEventListener('click', () => window.print());
 
-    // Groups & Profile
-    document.getElementById('createGroupBtn').addEventListener('click', () => {
-      const name = document.getElementById('groupNameInput').value.trim();
-      if (!name) return;
-      const st = loadState();
-      if (!st.groups.includes(name)) st.groups.push(name);
-      saveState(st);
-      document.getElementById('groupNameInput').value = '';
-      renderAll();
-      showStatus('Group saved.');
-    });
-
+    // Profile
     document.getElementById('saveProfileBtn').addEventListener('click', async () => {
       const st = loadState();
       st.profile = {
@@ -969,9 +1090,16 @@
       const uid = getEffectiveUserId();
       if (!client || !uid) return showStatus('Sign in first (or set Supabase config).', true);
       try {
+        const displayName = st.profile.name || authSession?.user?.email?.split('@')[0] || 'Student';
         const { error } = await client.from('user_progress').upsert({
           user_id: uid,
-          data: { logs: st.logs, medDays: st.medDays, groups: st.groups, goalHrs: st.goalHrs, profile: { name: st.profile.name } },
+          data: {
+            logs: st.logs,
+            medDays: st.medDays,
+            groups: st.groups,
+            goalHrs: st.goalHrs,
+            profile: { name: displayName }
+          },
           updated_at: new Date().toISOString()
         }, { onConflict: 'user_id' });
         if (error) return showStatus(`Sync failed: ${error.message}`, true);
@@ -1007,10 +1135,328 @@
       }
     }
 
+    // ==================== GROUPS & MEMBER ANALYTICS ====================
+    function makeInviteCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = 'PMC';
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    async function loadGroupsAndMembers() {
+      const client = getSupabaseClient();
+      const uid = authSession?.user?.id;
+      const st = loadState();
+
+      if (!client || !uid) {
+        groupState.groups = st.groups.map((g, idx) => ({ id: `local_${idx}`, name: g, invite_code: 'LOCAL' }));
+        groupState.activeGroupId = groupState.groups[0]?.id || null;
+        groupState.members = [{
+          user_id: uid || 'local',
+          name: st.profile.name || 'You (Local)',
+          data: { logs: st.logs, medDays: st.medDays, goalHrs: st.goalHrs }
+        }];
+        renderGroupsUI();
+        return;
+      }
+
+      try {
+        const { data: memberships, error: mErr } = await client
+          .from('group_members')
+          .select('group_id, study_groups(id, name, invite_code)')
+          .eq('user_id', uid);
+
+        if (mErr) {
+          showStatus(`Groups load failed: ${mErr.message}`, true);
+          return;
+        }
+
+        const groups = (memberships || [])
+          .map((row) => row.study_groups)
+          .filter(Boolean);
+
+        groupState.groups = groups;
+        if (!groups.some((g) => g.id === groupState.activeGroupId)) {
+          groupState.activeGroupId = groups[0]?.id || null;
+        }
+
+        await loadActiveGroupMembers();
+      } catch (err) {
+        showStatus(`Groups error: ${err.message || err}`, true);
+      }
+    }
+
+    async function loadActiveGroupMembers() {
+      const client = getSupabaseClient();
+      const gid = groupState.activeGroupId;
+      if (!gid) {
+        groupState.members = [];
+        renderGroupsUI();
+        return;
+      }
+
+      if (!client || String(gid).startsWith('local_')) {
+        const st = loadState();
+        groupState.members = [{
+          user_id: authSession?.user?.id || 'local',
+          name: st.profile.name || 'You (Local)',
+          data: { logs: st.logs, medDays: st.medDays, goalHrs: st.goalHrs }
+        }];
+        renderGroupsUI();
+        return;
+      }
+
+      try {
+        const { data: memberRows, error: mErr } = await client
+          .from('group_members')
+          .select('user_id')
+          .eq('group_id', gid);
+
+        if (mErr) return showStatus(`Members load failed: ${mErr.message}`, true);
+        const ids = (memberRows || []).map((r) => r.user_id);
+        if (!ids.length) {
+          groupState.members = [];
+          renderGroupsUI();
+          return;
+        }
+
+        const { data: progressRows, error: pErr } = await client
+          .from('user_progress')
+          .select('user_id, data, updated_at')
+          .in('user_id', ids);
+
+        if (pErr) return showStatus(`Member analytics load failed: ${pErr.message}`, true);
+
+        const map = new Map((progressRows || []).map((r) => [r.user_id, r]));
+        groupState.members = ids.map((id) => {
+          const row = map.get(id);
+          const d = row?.data || {};
+          return {
+            user_id: id,
+            name: d.profile?.name || `Member ${id.slice(0, 6)}`,
+            updated_at: row?.updated_at || '',
+            data: {
+              logs: Array.isArray(d.logs) ? d.logs : [],
+              medDays: Array.isArray(d.medDays) ? d.medDays : [],
+              goalHrs: Number(d.goalHrs || 8)
+            }
+          };
+        });
+
+        renderGroupsUI();
+      } catch (err) {
+        showStatus(`Member load error: ${err.message || err}`, true);
+      }
+    }
+
+    function renderGroupsUI() {
+      const chips = document.getElementById('groupsChips');
+      const title = document.getElementById('activeGroupTitle');
+      const meta = document.getElementById('activeGroupMeta');
+      const codeEl = document.getElementById('activeGroupCode');
+      const lb = document.getElementById('groupLeaderboard');
+
+      if (!groupState.groups.length) {
+        chips.innerHTML = '<span class="muted">No groups yet. Create one or join with a code.</span>';
+        title.textContent = 'No active group';
+        meta.textContent = 'Sign in and create/join a group to view member analytics.';
+        codeEl.classList.add('hidden');
+        lb.innerHTML = '';
+        document.getElementById('memberDetailCard').classList.add('hidden');
+        return;
+      }
+
+      chips.innerHTML = groupState.groups.map((g) => `
+        <button type="button" class="group-chip ${g.id === groupState.activeGroupId ? 'active' : ''}" data-group-id="${g.id}">
+          ${g.name}
+        </button>
+      `).join('');
+
+      const active = groupState.groups.find((g) => g.id === groupState.activeGroupId) || groupState.groups[0];
+      title.textContent = active.name;
+      meta.textContent = `${groupState.members.length} member(s) · Tap any member to open their full Analyzer`;
+      if (active.invite_code && active.invite_code !== 'LOCAL') {
+        codeEl.textContent = `Code: ${active.invite_code}`;
+        codeEl.classList.remove('hidden');
+      } else {
+        codeEl.classList.add('hidden');
+      }
+
+      const ym = document.getElementById('groupMonthInput').value || todayISO().slice(0, 7);
+      const today = todayISO();
+      const sortBy = document.getElementById('groupSortSelect').value;
+
+      const computed = groupState.members.map((m) => {
+        const logs = m.data.logs || [];
+        const monthLogs = logs.filter((l) => String(l.date || '').startsWith(ym));
+        const todayLogs = logs.filter((l) => l.date === today);
+        const monthMins = monthLogs.reduce((a, b) => a + Number(b.mins || 0), 0);
+        const todayMins = todayLogs.reduce((a, b) => a + Number(b.mins || 0), 0);
+        const medCount = (m.data.medDays || []).filter((d) => String(d).startsWith(ym)).length;
+        return { ...m, monthMins, todayMins, medCount, monthLogs, todayLogs };
+      });
+
+      computed.sort((a, b) => {
+        if (sortBy === 'today') return b.todayMins - a.todayMins;
+        if (sortBy === 'med') return b.medCount - a.medCount;
+        return b.monthMins - a.monthMins;
+      });
+
+      lb.innerHTML = computed.length
+        ? computed.map((m, idx) => `
+            <div class="member-card">
+              <div class="between">
+                <strong>#${idx + 1} ${m.name}</strong>
+                <span class="muted">${m.user_id === authSession?.user?.id ? 'You' : ''}</span>
+              </div>
+              <div class="muted">Month: <strong>${fmtDur(m.monthMins)}</strong> · Today: <strong>${m.todayMins}m</strong> · 🔔 ${m.medCount}d</div>
+              <button type="button" class="btn-accent" data-view-member="${m.user_id}">View Analyzer</button>
+            </div>
+          `).join('')
+        : '<div class="muted">No members yet.</div>';
+
+      if (groupState.selectedMemberId) {
+        const sel = computed.find((m) => m.user_id === groupState.selectedMemberId);
+        if (sel) renderMemberAnalyzer(sel, ym, today);
+      }
+    }
+
+    function renderMemberAnalyzer(member, ym, today) {
+      const card = document.getElementById('memberDetailCard');
+      card.classList.remove('hidden');
+
+      document.getElementById('memberDetailTitle').textContent = `${member.name} — Analyzer`;
+      document.getElementById('memberDetailMeta').textContent = `Month: ${ym} · ${member.monthLogs.length} sessions`;
+
+      const tPhy = member.todayLogs.filter((l) => l.subject === 'physics').reduce((a, b) => a + Number(b.mins || 0), 0);
+      const tMat = member.todayLogs.filter((l) => l.subject === 'maths').reduce((a, b) => a + Number(b.mins || 0), 0);
+      const tChe = member.todayLogs.filter((l) => l.subject === 'chemistry').reduce((a, b) => a + Number(b.mins || 0), 0);
+
+      document.getElementById('mTodayTotal').textContent = `${member.todayMins}m`;
+      document.getElementById('mTodaySubjects').textContent = `P: ${tPhy}m · M: ${tMat}m · C: ${tChe}m`;
+      document.getElementById('mMonthTotal').textContent = fmtDur(member.monthMins);
+      document.getElementById('mMedDays').textContent = `Meditation: ${member.medCount} days`;
+
+      if (memberBarChart) memberBarChart.destroy();
+      memberBarChart = new Chart(document.getElementById('memberBarChart'), buildBarConfig(ym, member.monthLogs, 10));
+
+      const { config } = buildDonutConfig(member.monthLogs);
+      if (memberDonutChart) memberDonutChart.destroy();
+      memberDonutChart = new Chart(document.getElementById('memberDonutChart'), config);
+
+      const sorted = [...member.monthLogs].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      document.getElementById('memberLogsBody').innerHTML = sorted.length
+        ? sorted.map((l) => `
+            <tr>
+              <td style="white-space:nowrap;">${l.date}</td>
+              <td style="text-transform:capitalize;white-space:nowrap;">${l.subject}</td>
+              <td>${l.topic || '-'}</td>
+              <td style="white-space:nowrap;">${fmtDur(l.mins)}</td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="4" class="muted">No logs for this month.</td></tr>';
+    }
+
+    document.getElementById('createGroupBtn').addEventListener('click', async () => {
+      const name = document.getElementById('groupNameInput').value.trim();
+      if (!name) return;
+      const client = getSupabaseClient();
+      const uid = authSession?.user?.id;
+
+      if (!client || !uid) {
+        const st = loadState();
+        if (!st.groups.includes(name)) st.groups.push(name);
+        saveState(st);
+        document.getElementById('groupNameInput').value = '';
+        await loadGroupsAndMembers();
+        return showStatus('Saved locally. Sign in to share groups with members.');
+      }
+
+      try {
+        const code = makeInviteCode();
+        const { data: grp, error: gErr } = await client
+          .from('study_groups')
+          .insert({ name, invite_code: code, created_by: uid })
+          .select()
+          .single();
+        if (gErr) return showStatus(`Create group failed: ${gErr.message}`, true);
+
+        const { error: mErr } = await client
+          .from('group_members')
+          .insert({ group_id: grp.id, user_id: uid });
+        if (mErr) return showStatus(`Join own group failed: ${mErr.message}`, true);
+
+        await syncToCloud('Group created');
+        groupState.activeGroupId = grp.id;
+        document.getElementById('groupNameInput').value = '';
+        await loadGroupsAndMembers();
+        showStatus(`Group "${name}" created! Code: ${code}`);
+      } catch (err) {
+        showStatus(`Create group error: ${err.message || err}`, true);
+      }
+    });
+
+    document.getElementById('joinGroupBtn').addEventListener('click', async () => {
+      const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+      if (!code) return;
+      const client = getSupabaseClient();
+      const uid = authSession?.user?.id;
+      if (!client || !uid) return showStatus('Sign in first to join a group.', true);
+
+      try {
+        const { data: grp, error: gErr } = await client
+          .from('study_groups')
+          .select('id, name')
+          .eq('invite_code', code)
+          .maybeSingle();
+        if (gErr || !grp) return showStatus('Invalid group code.', true);
+
+        const { error: mErr } = await client
+          .from('group_members')
+          .upsert({ group_id: grp.id, user_id: uid }, { onConflict: 'group_id,user_id' });
+        if (mErr) return showStatus(`Join failed: ${mErr.message}`, true);
+
+        await syncToCloud('Joined group');
+        groupState.activeGroupId = grp.id;
+        document.getElementById('joinCodeInput').value = '';
+        await loadGroupsAndMembers();
+        showStatus(`Joined "${grp.name}".`);
+      } catch (err) {
+        showStatus(`Join error: ${err.message || err}`, true);
+      }
+    });
+
+    document.getElementById('groupsChips').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-group-id]');
+      if (!btn) return;
+      groupState.activeGroupId = btn.dataset.groupId;
+      groupState.selectedMemberId = null;
+      document.getElementById('memberDetailCard').classList.add('hidden');
+      await loadActiveGroupMembers();
+    });
+
+    document.getElementById('groupLeaderboard').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-view-member]');
+      if (!btn) return;
+      groupState.selectedMemberId = btn.dataset.viewMember;
+      renderGroupsUI();
+      document.getElementById('memberDetailCard').scrollIntoView({ behavior: 'smooth' });
+    });
+
+    document.getElementById('closeMemberDetailBtn').addEventListener('click', () => {
+      groupState.selectedMemberId = null;
+      document.getElementById('memberDetailCard').classList.add('hidden');
+    });
+
+    document.getElementById('refreshGroupsBtn').addEventListener('click', loadGroupsAndMembers);
+    document.getElementById('groupMonthInput').addEventListener('change', renderGroupsUI);
+    document.getElementById('groupSortSelect').addEventListener('change', renderGroupsUI);
+
     document.getElementById('syncBtn').addEventListener('click', () => syncToCloud('Manual'));
     document.getElementById('pullCloudBtn').addEventListener('click', pullFromCloud);
 
     document.getElementById('logDate').value = todayISO();
+    document.getElementById('groupMonthInput').value = todayISO().slice(0, 7);
     renderAll();
     initAuth();
 
